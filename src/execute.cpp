@@ -1,6 +1,15 @@
 #include <hardware.h>
 #include <plan.h>
 #include <table.h>
+#ifdef USE_ROBIN
+#include "hash/RobinHash.hpp"
+#elif defined(USE_HOPSCOTCH)
+#include "hash/HopscotchHash.hpp"
+#elif defined(USE_CUCKOO)
+#include "hash/CuckooHash.hpp"
+#else
+#include "hash/STLHash.hpp"
+#endif
 
 namespace Contest {
 
@@ -19,7 +28,8 @@ struct JoinAlgorithm {
     template <class T>
     auto run() {
         namespace views = ranges::views;
-        std::unordered_map<T, std::vector<size_t>> hash_table;
+        // std::unordered_map<T, std::vector<size_t>> hash_table;
+        MyHash<T, std::vector<size_t>> hash_table;
         if (build_left) {
             for (auto&& [idx, record]: left | views::enumerate) {
                 std::visit(

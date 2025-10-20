@@ -78,6 +78,9 @@ file(GLOB SIGMODPC_SRC
     "src/*.cpp"
 )
 
+# Hash table: RobinHash
+
+
 # Enable server-specific compiler optimizations.
 # Use march=native for all but Power servers, which results in the following error:
 #    clang++-18: error: unsupported option '-march=' for target 'powerpc64le-unknown-linux-gnu'
@@ -88,6 +91,10 @@ endif()
 
 # Targets
 add_executable(run ${SIGMODPC_SRC} tests/read_sql.cpp)
+add_executable(run_robin ${SIGMODPC_SRC} tests/read_sql.cpp)
+add_executable(run_hopscotch ${SIGMODPC_SRC} tests/read_sql.cpp)
+add_executable(run_cuckoo ${SIGMODPC_SRC} tests/read_sql.cpp)
+add_executable(run_stl ${SIGMODPC_SRC} tests/read_sql.cpp)
 add_executable(unit_tests ${SIGMODPC_SRC} tests/unit_tests.cpp)
 add_executable(build_database tests/build_database.cpp)
 
@@ -111,6 +118,23 @@ endif()
 
 target_link_libraries(run PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
 target_compile_definitions(run PRIVATE TEAMOPT_USE_DUCKDB)
+
+# Variants for different hash implementations used in src/execute.cpp
+target_link_libraries(run_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(run_robin PRIVATE TEAMOPT_USE_DUCKDB USE_ROBIN)
+target_include_directories(run_robin PRIVATE include)
+
+target_link_libraries(run_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(run_hopscotch PRIVATE TEAMOPT_USE_DUCKDB USE_HOPSCOTCH)
+target_include_directories(run_hopscotch PRIVATE include)
+
+target_link_libraries(run_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(run_cuckoo PRIVATE TEAMOPT_USE_DUCKDB USE_CUCKOO)
+target_include_directories(run_cuckoo PRIVATE include)
+
+target_link_libraries(run_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(run_stl PRIVATE TEAMOPT_USE_DUCKDB)
+target_include_directories(run_stl PRIVATE include)
 target_link_libraries(build_database PRIVATE fmt duckdb)
 target_link_libraries(unit_tests PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 

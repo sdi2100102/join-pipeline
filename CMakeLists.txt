@@ -97,12 +97,17 @@ endif()
 ########################################################
 
 add_executable(run ${SIGMODPC_SRC} tests/read_sql.cpp)
+add_executable(unit_tests ${SIGMODPC_SRC} tests/unit_tests.cpp)
+# run variants for different hash implementations
 add_executable(run_robin ${SIGMODPC_SRC} tests/read_sql.cpp)
 add_executable(run_hopscotch ${SIGMODPC_SRC} tests/read_sql.cpp)
 add_executable(run_cuckoo ${SIGMODPC_SRC} tests/read_sql.cpp)
 add_executable(run_stl ${SIGMODPC_SRC} tests/read_sql.cpp)
-add_executable(unit_tests ${SIGMODPC_SRC} tests/unit_tests.cpp)
-# add_executable(unit_tests_hash ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
+# unit test variants for different hash implementations
+add_executable(unit_tests_stl ${SIGMODPC_SRC} tests/unit_tests.cpp)
+add_executable(unit_tests_robin ${SIGMODPC_SRC} tests/unit_tests.cpp)
+add_executable(unit_tests_hopscotch ${SIGMODPC_SRC} tests/unit_tests.cpp)
+add_executable(unit_tests_cuckoo ${SIGMODPC_SRC} tests/unit_tests.cpp)
 add_executable(build_database tests/build_database.cpp)
 
 # For all executables
@@ -147,6 +152,9 @@ endif()
 target_link_libraries(run PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
 target_compile_definitions(run PRIVATE TEAMOPT_USE_DUCKDB)
 
+# Add this so unit_tests can find Catch2/fmt/etc
+target_link_libraries(unit_tests PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+
 ########################################################
 # Executable hash variants configuration
 ########################################################
@@ -173,7 +181,8 @@ target_include_directories(run_stl PRIVATE include)
 ########################################################
 
 # Place selected executables in build/bin
-set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast_hopscotch fast_cuckoo fast_stl PROPERTIES
+set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast_hopscotch fast_cuckoo fast_stl
+                      unit_tests_stl unit_tests_robin unit_tests_hopscotch unit_tests_cuckoo PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
@@ -182,7 +191,19 @@ set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast
 )
 
 target_link_libraries(build_database PRIVATE fmt duckdb)
-target_link_libraries(unit_tests PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+
+target_compile_definitions(unit_tests_robin PRIVATE USE_ROBIN)
+target_compile_definitions(unit_tests_hopscotch PRIVATE USE_HOPSCOTCH)
+target_compile_definitions(unit_tests_cuckoo PRIVATE USE_CUCKOO)
+
+target_include_directories(unit_tests_stl PRIVATE include)
+target_include_directories(unit_tests_robin PRIVATE include)
+target_include_directories(unit_tests_hopscotch PRIVATE include)
+target_include_directories(unit_tests_cuckoo PRIVATE include)
 
 target_include_directories(run PRIVATE include)
 target_include_directories(build_database PRIVATE include)

@@ -20,25 +20,18 @@ public:
     MyHash& operator=(MyHash&&) noexcept = default;
     ~MyHash() = default;
 
-    // iterator find(const K& key) { return table.find(key); }
-    // const_iterator find(const K& key) const { return table.find(key); }
     std::pair<const K*, V*> find(const K& key) {
         if (table.find(key) == table.end()) {
             return std::pair<K*, V*> (nullptr, nullptr);
         }
-        // return std::pair<K*, V*> (&(table.find(key)->first), &(table.find(key)->second));
         auto itr = table.find(key);
         K f = itr->first;
         const K* fp = &(itr->first);
         V s = itr->second;
         V* sp = &(itr->second);
-        // return std::pair<K*, V*> (itr->first, itr->second);
-        // return std::pair<const K*, V*> (nullptr, nullptr);
         return std::pair<const K*, V*> (fp, sp);
     }
 
-    // iterator end() { return table.end(); }
-    // const_iterator end() const { return table.end(); }
     std::pair<const K*, V*> end() {
         return std::pair<const K*, V*> (nullptr, nullptr);
     }

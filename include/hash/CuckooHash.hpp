@@ -3,7 +3,7 @@
 #include <unordered_map>
 #include <utility>
 
-/* Wrapper for STL unordered map */
+/* Wrapper for STL unordered map. Temporary placeholder */
 template <typename K, typename V>
 class MyHash {
 public:
@@ -20,11 +20,21 @@ public:
     MyHash& operator=(MyHash&&) noexcept = default;
     ~MyHash() = default;
 
-    iterator find(const K& key) { return table.find(key); }
-    const_iterator find(const K& key) const { return table.find(key); }
+    std::pair<const K*, V*> find(const K& key) {
+        if (table.find(key) == table.end()) {
+            return std::pair<K*, V*> (nullptr, nullptr);
+        }
+        auto itr = table.find(key);
+        K f = itr->first;
+        const K* fp = &(itr->first);
+        V s = itr->second;
+        V* sp = &(itr->second);
+        return std::pair<const K*, V*> (fp, sp);
+    }
 
-    iterator end() { return table.end(); }
-    const_iterator end() const { return table.end(); }
+    std::pair<const K*, V*> end() {
+        return std::pair<const K*, V*> (nullptr, nullptr);
+    }
 
     // emplace by constructing the mapped value in-place
     template <typename... Args>

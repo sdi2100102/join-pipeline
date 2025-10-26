@@ -4,8 +4,15 @@
 #include <cstdint>
 #include <vector>
 
-#include "./../include/hash/RobinHash.hpp"
-// #include "./../include/hash/STLHash.hpp"
+#ifdef USE_ROBIN
+#include "hash/RobinHash.hpp"
+#elif defined(USE_HOPSCOTCH)
+#include "hash/HopscotchHash.hpp"
+#elif defined(USE_CUCKOO)
+#include "hash/CuckooHash.hpp"
+#else
+#include "hash/STLHash.hpp"
+#endif
 
 // test simple insert and find
 TEST_CASE( "hash cecker", "[MyHash]" ) {

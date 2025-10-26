@@ -108,6 +108,12 @@ add_executable(unit_tests_stl ${SIGMODPC_SRC} tests/unit_tests.cpp)
 add_executable(unit_tests_robin ${SIGMODPC_SRC} tests/unit_tests.cpp)
 add_executable(unit_tests_hopscotch ${SIGMODPC_SRC} tests/unit_tests.cpp)
 add_executable(unit_tests_cuckoo ${SIGMODPC_SRC} tests/unit_tests.cpp)
+
+# unit_tests_hash variants (compile unit_tests_hash.cpp with each hash variant)
+add_executable(unit_tests_hash_stl ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
+add_executable(unit_tests_hash_robin ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
+add_executable(unit_tests_hash_hopscotch ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
+add_executable(unit_tests_hash_cuckoo ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
 add_executable(build_database tests/build_database.cpp)
 
 # For all executables
@@ -182,7 +188,8 @@ target_include_directories(run_stl PRIVATE include)
 
 # Place selected executables in build/bin
 set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast_hopscotch fast_cuckoo fast_stl
-                      unit_tests_stl unit_tests_robin unit_tests_hopscotch unit_tests_cuckoo PROPERTIES
+                      unit_tests_stl unit_tests_robin unit_tests_hopscotch unit_tests_cuckoo
+                      unit_tests_hash_stl unit_tests_hash_robin unit_tests_hash_hopscotch unit_tests_hash_cuckoo PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
@@ -196,14 +203,31 @@ target_link_libraries(unit_tests_robin PRIVATE re2 range-v3 fmt Catch2::Catch2Wi
 target_link_libraries(unit_tests_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 target_link_libraries(unit_tests_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 
+# link/hash variants for unit_tests_hash
+target_link_libraries(unit_tests_hash_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_hash_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_hash_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_hash_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+
 target_compile_definitions(unit_tests_robin PRIVATE USE_ROBIN)
 target_compile_definitions(unit_tests_hopscotch PRIVATE USE_HOPSCOTCH)
 target_compile_definitions(unit_tests_cuckoo PRIVATE USE_CUCKOO)
+
+# compile defs for hash-only unit tests
+target_compile_definitions(unit_tests_hash_robin PRIVATE USE_ROBIN)
+target_compile_definitions(unit_tests_hash_hopscotch PRIVATE USE_HOPSCOTCH)
+target_compile_definitions(unit_tests_hash_cuckoo PRIVATE USE_CUCKOO)
 
 target_include_directories(unit_tests_stl PRIVATE include)
 target_include_directories(unit_tests_robin PRIVATE include)
 target_include_directories(unit_tests_hopscotch PRIVATE include)
 target_include_directories(unit_tests_cuckoo PRIVATE include)
+
+# include for hash tests
+target_include_directories(unit_tests_hash_stl PRIVATE include)
+target_include_directories(unit_tests_hash_robin PRIVATE include)
+target_include_directories(unit_tests_hash_hopscotch PRIVATE include)
+target_include_directories(unit_tests_hash_cuckoo PRIVATE include)
 
 target_include_directories(run PRIVATE include)
 target_include_directories(build_database PRIVATE include)

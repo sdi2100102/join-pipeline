@@ -110,10 +110,10 @@ add_executable(unit_tests_hopscotch ${SIGMODPC_SRC} tests/unit_tests.cpp)
 add_executable(unit_tests_cuckoo ${SIGMODPC_SRC} tests/unit_tests.cpp)
 
 # unit_tests_hash variants (compile unit_tests_hash.cpp with each hash variant)
-add_executable(unit_tests_hash_stl ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
-add_executable(unit_tests_hash_robin ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
-add_executable(unit_tests_hash_hopscotch ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
-add_executable(unit_tests_hash_cuckoo ${SIGMODPC_SRC} tests/unit_tests_hash.cpp)
+add_executable(unit_tests_hash_stl ${SIGMODPC_SRC} tests/unit_tests_hash.cpp tests/unit_tests_hash_db.cpp)
+add_executable(unit_tests_hash_robin ${SIGMODPC_SRC} tests/unit_tests_hash.cpp tests/unit_tests_hash_db.cpp)
+add_executable(unit_tests_hash_hopscotch ${SIGMODPC_SRC} tests/unit_tests_hash.cpp tests/unit_tests_hash_db.cpp)
+add_executable(unit_tests_hash_cuckoo ${SIGMODPC_SRC} tests/unit_tests_hash.cpp tests/unit_tests_hash_db.cpp)
 add_executable(build_database tests/build_database.cpp)
 
 # For all executables

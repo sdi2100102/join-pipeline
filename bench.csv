@@ -1,0 +1,5 @@
+binary,trial,timems,exitcode,git,hostname,timestamp
+fast_cuckoo,1,184301,0,361439f,ubuntu-efthy,2025-10-26T10:39:44Z
+fast_hopscotch,1,186657,0,361439f,ubuntu-efthy,2025-10-26T10:42:49Z
+fast_robin,1,300463,124,361439f,ubuntu-efthy,2025-10-26T10:45:55Z
+fast_stl,1,187906,0,361439f,ubuntu-efthy,2025-10-26T10:50:56Z

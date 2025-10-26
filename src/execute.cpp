@@ -1,15 +1,18 @@
 #include <hardware.h>
 #include <plan.h>
 #include <table.h>
-#ifdef USE_ROBIN
+// #ifdef USE_ROBIN
+// #include "hash/RobinHash.hpp"
+// #elif defined(USE_HOPSCOTCH)
+// #include "hash/HopscotchHash.hpp"
+// #elif defined(USE_CUCKOO)
+// #include "hash/CuckooHash.hpp"
+// #else
+// #include "hash/STLHash.hpp"
+// #endif
+
 #include "hash/RobinHash.hpp"
-#elif defined(USE_HOPSCOTCH)
-#include "hash/HopscotchHash.hpp"
-#elif defined(USE_CUCKOO)
-#include "hash/CuckooHash.hpp"
-#else
-#include "hash/STLHash.hpp"
-#endif
+// #include "hash/STLHash.hpp"
 
 namespace Contest {
 
@@ -39,7 +42,7 @@ struct JoinAlgorithm {
                             if (auto itr = hash_table.find(key); itr == hash_table.end()) {
                                 hash_table.emplace(key, std::vector<size_t>(1, idx));
                             } else {
-                                itr->second.push_back(idx);
+                                itr.second->push_back(idx);
                             }
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
@@ -53,7 +56,7 @@ struct JoinAlgorithm {
                         using Tk = std::decay_t<decltype(key)>;
                         if constexpr (std::is_same_v<Tk, T>) {
                             if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                                for (auto left_idx: itr->second) {
+                                for (auto left_idx: *(itr.second)) { // DANGER
                                     auto&             left_record = left[left_idx];
                                     std::vector<Data> new_record;
                                     new_record.reserve(output_attrs.size());
@@ -83,7 +86,7 @@ struct JoinAlgorithm {
                             if (auto itr = hash_table.find(key); itr == hash_table.end()) {
                                 hash_table.emplace(key, std::vector<size_t>(1, idx));
                             } else {
-                                itr->second.push_back(idx);
+                                itr.second->push_back(idx);
                             }
                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
                             throw std::runtime_error("wrong type of field");
@@ -97,7 +100,7 @@ struct JoinAlgorithm {
                         using Tk = std::decay_t<decltype(key)>;
                         if constexpr (std::is_same_v<Tk, T>) {
                             if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                                for (auto right_idx: itr->second) {
+                                for (auto right_idx: *(itr.second)) { // DANGER
                                     auto&             right_record = right[right_idx];
                                     std::vector<Data> new_record;
                                     new_record.reserve(output_attrs.size());

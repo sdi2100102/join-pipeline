@@ -59,6 +59,23 @@ TEST_CASE( "hash with vect", "[MyHash]" ) {
     REQUIRE(hash_table.find(1).second->at(3) == 7);
 }
 
+// test if after a rehash (hopefully) a vector pointer remains unchanged
+TEST_CASE( "Vector pointer change", "[MyHash]") {
+    MyHash<int, std::vector<int>> hash_table;
+
+    hash_table.emplace(1, std::vector<int>{1,2,1});
+
+    std::vector<int>* vpoint = hash_table.find(1).second;
+
+    for (int i = 2; i < 10000; i++) {
+        hash_table.emplace(i, std::vector<int>{1,2,i});
+    }
+
+    std::vector<int>* vpoint2 = hash_table.find(1).second;
+
+    REQUIRE(vpoint == vpoint2);
+}
+
 // test insert SIZE items
 TEST_CASE( "hash list", "[MyHash]" ) {
     // int size = 37000000;

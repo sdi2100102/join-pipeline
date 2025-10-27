@@ -1,8 +1,9 @@
 #pragma once
 #include <table.h>
 #include <utility>
+#include <iostream>
 
-#define START_SIZE 1000000
+#define START_SIZE 10000000
 #define LOAD_FACTOR 0.8
 
 template <typename K, typename V> struct Node {
@@ -26,6 +27,7 @@ private:
         Node<K,V> ** oldTable = this->table;
         this->size *= 2;
         this->table = (Node<K,V>**)malloc(this->size * sizeof(Node<K,V>*));
+
         for (size_t i = 0; i < this->size; i++) {
             this->table[i] = nullptr;
         }
@@ -33,11 +35,46 @@ private:
 
         for (size_t pos = 0; pos < this->size/2; pos++) {
             if (oldTable[pos] == nullptr) { continue; }
-            this->emplace(oldTable[pos]->key, oldTable[pos]->value);
-            delete oldTable[pos];
+            // this->emplace(oldTable[pos]->key, oldTable[pos]->value);
+            // delete oldTable[pos];
+            insert_node(oldTable[pos]);
         }
                
         free(oldTable);
+    }
+
+    int insert_node(Node<K,V> * node) {
+        size_t h = this->hash_function(node->key);
+        Node<K,V> *currNode = node;
+
+        int pos = h;
+        while (true) {
+            if (this->table[pos] == nullptr) { // if simple insert is possible, instert and stop 
+                this->table[pos] = currNode;
+                this->filled++;
+                return 0;
+                break;
+            }
+            // if (table[pos]->key == currNode->key) { // possible duplicate key handler
+            //     table[pos]->value = currNode->value;
+            //     return &(currNode->value);
+            //     break;
+            // }
+            if (table[pos]->depth < currNode->depth) { // if swap, continue with swapped item
+                Node<K,V> *temp = table[pos];
+                table[pos] = currNode;
+                currNode = temp;
+            }
+            pos++; // if none of the above, simply continue searching
+            currNode->depth++;
+            if (pos >= size) { // loop to start if needed
+                pos = 0;
+            }
+
+            continue;
+        }
+
+        return 1;
     }
 
 public:
@@ -81,62 +118,18 @@ public:
 
     // insert function
     void* emplace(K key, V value) {
-        size_t h = this->hash_function(key);
-        Node<K,V> *currNode = new Node<K,V>{key, value, 0};
-
+        
+        // i need to calculate the position AFTER a possible rehash
         if ((double)(this->filled + 1)/(double)(this->size) > LOAD_FACTOR) {
-            // std::cout << "must rehash" << std::endl;
             this->rehash_table();
         }
 
-        int pos = h;
-        while (true) { // exit condition will be inside the loop
+        Node<K,V> *currNode = new Node<K,V>{key, value, 0};
 
-            if (table[pos] == nullptr) { // if simple insert is possible, instert and stop 
-                table[pos] = currNode;
-                this->filled++;
-                break;
-            }
-            if (table[pos]->depth < currNode->depth) { // if swap, continue with swapped item
-                Node<K,V> *temp = table[pos];
-                table[pos] = currNode;
-                currNode = temp;
-            }
-            pos++; // if none of the above, simply continue searching
-            currNode->depth++;
-            if (pos >= size) { // loop to start if needed
-                pos = 0;
-            }
-
-            // TODO: check this condition
-            // // debug:
-            // if (pos == h) {
-            //     std::cout << "something went wrong: looped around the hash table" << std::endl;
-            //     exit;
-            // }
-
-            continue;
-        }
-
-        // std::cout << "insertion failed" << std::endl;
+        this->insert_node(currNode);
 
         return nullptr;
     }
-
-    // // debug
-    // void debug_printer() {
-    //     std::cout << "Size: " << this->size << " | Load: " << this->filled << "/" << this->size << std::endl;
-
-    //     for (int pos = 0; pos < this->size; pos++) {
-    //         std::cout << "Pos: " << pos;
-    //         if (this->table[pos] == nullptr) {
-    //             std::cout << " Null" << std::endl;
-    //         }
-    //         else {
-    //             std::cout << " Key: " << this->table[pos]->key << " Val: " << this->table[pos]->value << " depth: " << this->table[pos]->depth << std::endl;
-    //         }
-    //     }
-    // }
 
     // destructor
     ~MyHash() {

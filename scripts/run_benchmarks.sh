@@ -8,7 +8,7 @@ set -euo pipefail
 # - Supports --only comma-separated glob patterns (shell globs)
 # - Outputs CSV with fields: binary,trial,timems,exitcode,git,hostname,timestamp
 # Usage (from project root):
-#   scripts/bench_driver.sh --only fast_* --warmup 0 --trials 1 --timeout 300 --out benchmarks.csv
+#   scripts/run_benchmarks.sh --only fast_* --warmup 0 --trials 1 --timeout 300 --out benchmarks.csv
 
 SCRIPTDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="${SCRIPTDIR}/.."
@@ -19,7 +19,7 @@ ONLY_PATTERNS="fast_*,run_*"
 WARMUP=1
 TRIALS=5
 TIMEOUT=300
-OUTFILE="${PROJECT_ROOT}/bench_results.csv"
+OUTFILE="${PROJECT_ROOT}/benchmarks.csv"
 
 show_help(){
   cat <<EOF

@@ -24,6 +24,10 @@ TEST_CASE( "hash cecker", "[MyHash]" ) {
     // toFind = hash_table.find(15);
 
     REQUIRE(*(hash_table.find(15).second) == "hello");
+
+    #ifdef USE_HOPSCOTCH // TODO: remove
+	hash_table.print();
+    #endif
 }
 
 // // test inserting 5 and exists / doesn't exist

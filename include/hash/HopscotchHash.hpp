@@ -2,6 +2,8 @@
 #include <table.h>
 #include <unordered_map>
 #include <utility>
+#include <stdio.h>
+#include <iostream>
 
 /* Wrapper for STL unordered map. Temporary placeholder */
 template <typename K, typename V>
@@ -14,10 +16,11 @@ private:
     using Key = K;
     using Value = V;
 
-    static constexpr size_t table_size = 1ull << 22; // ~4 million
+    // static constexpr size_t table_size = 1ull << 22; // ~4 million // TODO: revert
+    static constexpr size_t table_size = 1ull << 3;
     std::hash<K> hasher;
     map_t hash_table;
-    
+
     std::unordered_map<K, V> table; // TODO: remove
 
     struct Bucket {
@@ -27,14 +30,32 @@ private:
         uint32_t hop_info{ 0 };
     };
 
-    size_t hash_to_index(size_t hash_value)
+    size_t wraparound(size_t index)
     {
-        return hash_value & table_size - 1;
+        return index & table_size - 1; // wraps around end of table
     }
 
-    void place_in_bucket(Bucket& target_bucket, Bucket& home_bucket, Key key, Value* ptrValue)
+    size_t distance(Iterator home_bucket, Iterator free_bucket)
     {
+        return wraparound(free_bucket - home_bucket + table_size);
+    }
 
+    void place_in_bucket(Iterator free_bucket, Iterator home_bucket, Key key, Value* ptrValue)
+    {
+        free_bucket->key = key;
+        free_bucket->ptrValue = ptrValue;
+        free_bucket->is_occupied = true;
+        home_bucket->hop_info |= 1u << distance(home_bucket, free_bucket);
+    }
+
+    Iterator index_to_itr(size_t index)
+    {
+        return hash_table.begin() + index;
+    }
+
+    size_t itr_to_index(Iterator itr)
+    {
+        return itr - hash_table.begin();
     }
 
 public:
@@ -52,9 +73,10 @@ public:
             std::forward_as_tuple(std::forward<Args>(args)...));
         Value* ptrValue = nullptr; // TODO: remove
 
-        Bucket& home_bucket = hash_table.at(hash_to_index(hasher(key)));
-            if(!home_bucket.is_occupied)
-                place_in_bucket(home_bucket,home_bucket,key,ptrValue);
+        // Bucket& home_bucket; 
+        Iterator home_bucket = index_to_itr(wraparound(hasher(key)));
+        if (!home_bucket->is_occupied)
+            place_in_bucket(home_bucket, home_bucket, key, ptrValue);
 
         return { p.first, p.second };
     }
@@ -69,9 +91,27 @@ public:
         V s = itr->second;
         V* sp = &(itr->second);
         return std::pair<const K*, V*>(fp, sp);
+
+        // Iterator home_bucket=index_to_itr(wraparound(hasher(key)));
+        // if(!home_bucket->is_occupied && home_bucket->key==key)
+            // return std::pair<Key*, Value*>(home_bucket->key,home_bucket->ptrValue);
     }
 
     std::pair<const K*, V*> end() {
         return std::pair<const K*, V*>(nullptr, nullptr);
+    }
+
+    void print()
+    {
+        std::cout << "idx\tkey\tvalP\tocpd\tbitmap" << std::endl;
+        for (Iterator itr = hash_table.begin(); itr <= hash_table.end(); itr++)
+        {
+            std::cout << itr_to_index(itr) << ":\t";
+            std::cout << itr->key << "\t";
+            std::cout << itr->ptrValue << "\t"; 
+            std::cout << itr->is_occupied << "\t";
+            std::cout << std::bitset<32>(itr->hop_info) << "\t";
+            std::cout << std::endl;
+        }
     }
 };

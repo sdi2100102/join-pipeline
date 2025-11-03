@@ -16,16 +16,6 @@
 #include "hash/STLHash.hpp"
 #endif
 
-// Placeholder test case
-TEST_CASE("test", "[MyHash]")
-{
-	MyHash<int, std::string> hash_table;
-
-	hash_table.emplace(15, "hello");
-
-	REQUIRE(*(hash_table.find(15).second) == "hello");
-}
-
 TEST_CASE("insert first record from csv", "[MyHash][csv]")
 {
 	const std::string csv_path = "tests/test_set.csv";

@@ -14,6 +14,23 @@
 #include "hash/STLHash.hpp"
 #endif
 
+TEST_CASE( "test", "[MyHash]")
+{
+    MyHash<int, std::string> hash_table;
+
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+    hash_table.emplace(5, "test5");
+	REQUIRE(*(hash_table.find(5).second) == "test5");
+
+}
+
 // test simple insert and find
 TEST_CASE( "hash cecker", "[MyHash]" ) {
     MyHash<int, std::string> hash_table;
@@ -24,10 +41,6 @@ TEST_CASE( "hash cecker", "[MyHash]" ) {
     // toFind = hash_table.find(15);
 
     REQUIRE(*(hash_table.find(15).second) == "hello");
-
-    #ifdef USE_HOPSCOTCH // TODO: remove
-	hash_table.print();
-    #endif
 }
 
 // // test inserting 5 and exists / doesn't exist

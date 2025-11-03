@@ -9,3 +9,4 @@
 /.cache
 /cache
 benchmarks.csv
+/debug

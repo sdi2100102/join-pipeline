@@ -1,0 +1,75 @@
+name: Unit Tests
+
+on:
+  push:
+    branches: [ "**" ]  # Run on all branches
+  pull_request:
+    branches: [ "**" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake build-essential
+
+    - name: Configure CMake
+      run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build all unit test targets
+      run: |
+        cmake --build build --target unit_tests -- -j
+        cmake --build build --target unit_tests_stl -- -j
+        cmake --build build --target unit_tests_robin -- -j
+        cmake --build build --target unit_tests_hopscotch -- -j
+        cmake --build build --target unit_tests_cuckoo -- -j
+        cmake --build build --target unit_tests_hash_stl -- -j
+        cmake --build build --target unit_tests_hash_robin -- -j
+        cmake --build build --target unit_tests_hash_hopscotch -- -j
+        cmake --build build --target unit_tests_hash_cuckoo -- -j
+
+    - name: Run unit_tests (default)
+      run: ./build/unit_tests
+      continue-on-error: false
+
+    - name: Run unit_tests_stl
+      run: ./build/bin/unit_tests_stl
+      continue-on-error: false
+
+    - name: Run unit_tests_robin
+      run: ./build/bin/unit_tests_robin
+      continue-on-error: false
+
+    - name: Run unit_tests_hopscotch
+      run: ./build/bin/unit_tests_hopscotch
+      continue-on-error: false
+
+    - name: Run unit_tests_cuckoo
+      run: ./build/bin/unit_tests_cuckoo
+      continue-on-error: false
+
+    - name: Run unit_tests_hash_stl
+      run: ./build/bin/unit_tests_hash_stl
+      continue-on-error: false
+
+    - name: Run unit_tests_hash_robin
+      run: ./build/bin/unit_tests_hash_robin
+      continue-on-error: false
+
+    - name: Run unit_tests_hash_hopscotch
+      run: ./build/bin/unit_tests_hash_hopscotch
+      continue-on-error: false
+
+    - name: Run unit_tests_hash_cuckoo
+      run: ./build/bin/unit_tests_hash_cuckoo
+      continue-on-error: false
+
+    - name: Test Summary
+      if: always()
+      run: echo "All unit tests completed!"

@@ -1,5 +1,3 @@
-// NOTE: toFind logic will not work due to different return types between implementations.
-
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <vector>
@@ -14,20 +12,45 @@
 #include "hash/STLHash.hpp"
 #endif
 
-TEST_CASE( "test", "[MyHash]")
+TEST_CASE( "insert integers", "[MyHash][colisions]")
+{
+	size_t entries = 1e6;
+
+	// fill hash table
+	MyHash<size_t,size_t> hash_table;
+	for(size_t i=0; i<entries; i++){
+		hash_table.emplace(i,i);
+	}
+
+	// find entries
+	for(size_t i=0; i<entries; i++){
+        REQUIRE(*(hash_table.find(i).second)==i);
+	}
+}
+
+TEST_CASE( "test colisions", "[MyHash][colisions]")
 {
     MyHash<int, std::string> hash_table;
 
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
-    hash_table.emplace(5, "test5");
+	// set table size = 32
+	// set neighborhood 4
+	hash_table.emplace(4, "test4");
+	hash_table.emplace(5, "test5");
+	hash_table.emplace(6, "test6");
+	hash_table.emplace(7, "test7");
+	hash_table.emplace(8, "test8");
+	hash_table.emplace(5, "test5");
+	hash_table.emplace(9, "test9");
+	hash_table.emplace(8, "test8");
+	hash_table.emplace(7, "test7");
+	
+
+	REQUIRE(*(hash_table.find(4).second) == "test4");
 	REQUIRE(*(hash_table.find(5).second) == "test5");
+	REQUIRE(*(hash_table.find(6).second) == "test6");
+	REQUIRE(*(hash_table.find(7).second) == "test7");
+	REQUIRE(*(hash_table.find(8).second) == "test8");
+	REQUIRE(*(hash_table.find(9).second) == "test9");
 
 }
 
@@ -95,8 +118,7 @@ TEST_CASE( "Vector pointer change", "[MyHash]") {
 
 // test insert SIZE items
 TEST_CASE( "hash list", "[MyHash]" ) {
-    // int size = 37000000;
-    int size = 1000000;
+	int size = 1e6;
     // create and fill vector
     std::vector<std::pair<int, std::string>> vect;
     for (int i = 0; i < size; i++) {

@@ -6,9 +6,9 @@ set -euo pipefail
 # - N trial runs (recorded)
 # - Uses date +%s%3N for millisecond timing
 # - Supports --only comma-separated glob patterns (shell globs)
-# - Outputs CSV with fields: binary,trial,timems,exitcode,git,hostname,timestamp
+# - Outputs CSV with fields: binary,medianms,git,hostname,timestamp
 # Usage (from project root):
-#   scripts/run_benchmarks.sh --only fast_* --warmup 0 --trials 1 --timeout 300 --out benchmarks.csv
+#   scripts/run_benchmarks.sh --only bench_* --warmup 0 --trials 1 --timeout 300 --out benchmarks.csv
 
 SCRIPTDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="${SCRIPTDIR}/.."
@@ -85,7 +85,8 @@ fi
 
 # CSV header
 if [ ! -f "$OUTFILE" ]; then
-  echo "binary,trial,timems,exitcode,git,hostname,timestamp" > "$OUTFILE"
+  # write header with trials and median
+  echo "binary,trials,medianms,git,hostname,timestamp" > "$OUTFILE"
 fi
 
 GIT_COMMIT="unknown"
@@ -175,12 +176,19 @@ for b in "${selected_bins[@]}"; do
     end=$(date +%s%3N)
     elapsed=$((end-start))
     echo "  trial ${t}: ${elapsed} ms (exit ${code})"
+    # collect elapsed times for stats, but DO NOT append per-trial CSV rows
     echo "${elapsed}" >> "$times_tmpfile"
-    echo "${b},${t},${elapsed},${code},${GIT_COMMIT},${HOSTNAME},${ts}" >> "$OUTFILE"
   done
 
   # compute stats
   stats=$(compute_stats < "$times_tmpfile")
+  # extract median value from stats (format: median=... mean=...)
+  median=$(echo "$stats" | sed -n 's/.*median=\([^ ]*\).*/\1/p')
+  # timestamp for the median entry
+  ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # append single CSV row with median and trials count
+  echo "${b},${TRIALS},${median},${GIT_COMMIT},${HOSTNAME},${ts}" >> "$OUTFILE"
+
   echo "Summary for ${b}: ${stats}"
   rm -f "$times_tmpfile"
   echo

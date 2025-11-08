@@ -13,22 +13,19 @@
 #define DEBUG false
 #define DEBUG_DUMP_TABLE false
 #define DUMP_PATH "debug/dump"
-#define LOCAL_WIDTH 5
+#define DEBUG_LOCAL_WIDTH 5
 
-/* Wrapper for STL unordered map. Temporary placeholder */
 template <typename K, typename V>
 class MyHash
 {
 private:
 	struct Bucket;
 	using map_t = std::vector<Bucket>;
-	using TempIterator = typename std::unordered_map<K, V>::iterator; // TODO: remove
 	using Iterator = typename map_t::iterator;
 	using Key = K;
 	using Value = V;
 
 	size_t table_size = 1ull << 22; // ~4 million
-	// size_t table_size = 1ull << 6; // TODO: REMOVE
 	std::hash<K> hasher;
 	map_t hash_table;
 	std::deque<Value> value_pool;
@@ -113,7 +110,6 @@ private:
 
 	void print_local(Iterator free_bucket, Iterator home_bucket)
 	{
-		// use same column widths and clamp bounds to avoid iterator under/overflow
 		const int W_IDX = 6;
 		const int W_KEY = 8;
 		const int W_VALP = 18;
@@ -125,8 +121,8 @@ private:
 			 << "bitmap" << std::endl;
 
 		size_t free_idx = itr_to_index(free_bucket);
-		size_t start = (free_idx < LOCAL_WIDTH) ? 0 : free_idx - LOCAL_WIDTH;
-		size_t end = std::min(free_idx + LOCAL_WIDTH, table_size - 1);
+		size_t start = (free_idx < DEBUG_LOCAL_WIDTH) ? 0 : free_idx - DEBUG_LOCAL_WIDTH;
+		size_t end = std::min(free_idx + DEBUG_LOCAL_WIDTH, table_size - 1);
 
 		for (size_t i = start; i <= end; ++i)
 		{
@@ -169,7 +165,7 @@ private:
 		size_t dist_to_original = distance(home_bucket, original_bucket);
 		size_t dist_to_free = distance(home_bucket, free_bucket);
 		home_bucket->hop_info &= ~(1u << dist_to_original); // unset original bucket's bit
-		home_bucket->hop_info |= (1u << dist_to_free);		// set free bucket's bit
+		home_bucket->hop_info |= (1u << dist_to_free); // set free bucket's bit
 
 		// Replace free bucket
 		free_bucket->key = original_bucket->key;
@@ -230,7 +226,6 @@ private:
 		{
 			resize(); // no free slot found. table full
 			return emplace_existing_value(key, ptrValue);
-			return nullptr; // TODO: remove
 		}
 		if (!free_bucket->is_occupied && distance(home_bucket, free_bucket) < neighborhood_size)
 		{
@@ -248,7 +243,6 @@ private:
 		{
 			resize(); // free bucket can't be moved within neighborhood
 			return emplace_existing_value(key, ptrValue);
-			return nullptr; // TODO: remove
 		}
 
 		return nullptr;

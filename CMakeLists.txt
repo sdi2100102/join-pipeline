@@ -116,11 +116,24 @@ add_executable(unit_tests_hash_hopscotch ${SIGMODPC_SRC} tests/unit_tests_hash.c
 add_executable(unit_tests_hash_cuckoo ${SIGMODPC_SRC} tests/unit_tests_hash.cpp tests/unit_tests_hash_db.cpp)
 add_executable(build_database tests/build_database.cpp)
 
+# Add bench executable and a set of hash-variant bench targets (mirror run variants)
+add_executable(bench ${SIGMODPC_SRC} tests/bench.cpp)
+add_executable(bench_robin ${SIGMODPC_SRC} tests/bench.cpp)
+add_executable(bench_hopscotch ${SIGMODPC_SRC} tests/bench.cpp)
+add_executable(bench_cuckoo ${SIGMODPC_SRC} tests/bench.cpp)
+add_executable(bench_stl ${SIGMODPC_SRC} tests/bench.cpp)
+
 # For all executables
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_compile_definitions(run PRIVATE _CRT_SECURE_NO_WARNINGS)
     target_compile_definitions(build_database PRIVATE _CRT_SECURE_NO_WARNINGS)
     target_compile_definitions(unit_tests PRIVATE _CRT_SECURE_NO_WARNINGS)
+    # keep behavior consistent on Windows for bench as well
+    target_compile_definitions(bench PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_definitions(bench_robin PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_definitions(bench_hopscotch PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_definitions(bench_cuckoo PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_definitions(bench_stl PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -158,6 +171,10 @@ endif()
 target_link_libraries(run PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
 target_compile_definitions(run PRIVATE TEAMOPT_USE_DUCKDB)
 
+# bench linking/compile defs (mirror run)
+target_link_libraries(bench PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(bench PRIVATE TEAMOPT_USE_DUCKDB)
+
 # Add this so unit_tests can find Catch2/fmt/etc
 target_link_libraries(unit_tests PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 
@@ -182,6 +199,23 @@ target_link_libraries(run_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_j
 target_compile_definitions(run_stl PRIVATE TEAMOPT_USE_DUCKDB)
 target_include_directories(run_stl PRIVATE include)
 
+# bench variants: mirror run variants (link, defs, includes)
+target_link_libraries(bench_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(bench_robin PRIVATE TEAMOPT_USE_DUCKDB USE_ROBIN)
+target_include_directories(bench_robin PRIVATE include)
+
+target_link_libraries(bench_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(bench_hopscotch PRIVATE TEAMOPT_USE_DUCKDB USE_HOPSCOTCH)
+target_include_directories(bench_hopscotch PRIVATE include)
+
+target_link_libraries(bench_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(bench_cuckoo PRIVATE TEAMOPT_USE_DUCKDB USE_CUCKOO)
+target_include_directories(bench_cuckoo PRIVATE include)
+
+target_link_libraries(bench_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_compile_definitions(bench_stl PRIVATE TEAMOPT_USE_DUCKDB)
+target_include_directories(bench_stl PRIVATE include)
+
 ########################################################
 # Target output directories
 ########################################################
@@ -190,6 +224,15 @@ target_include_directories(run_stl PRIVATE include)
 set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast_hopscotch fast_cuckoo fast_stl
                       unit_tests_stl unit_tests_robin unit_tests_hopscotch unit_tests_cuckoo
                       unit_tests_hash_stl unit_tests_hash_robin unit_tests_hash_hopscotch unit_tests_hash_cuckoo PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${CMAKE_BINARY_DIR}/bin"
+)
+
+# add bench targets to the same output directory group
+set_target_properties(bench bench_robin bench_hopscotch bench_cuckoo bench_stl PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
@@ -232,6 +275,13 @@ target_include_directories(unit_tests_hash_cuckoo PRIVATE include)
 target_include_directories(run PRIVATE include)
 target_include_directories(build_database PRIVATE include)
 target_include_directories(unit_tests PRIVATE include)
+
+# include for bench targets
+target_include_directories(bench PRIVATE include)
+target_include_directories(bench_robin PRIVATE include)
+target_include_directories(bench_hopscotch PRIVATE include)
+target_include_directories(bench_cuckoo PRIVATE include)
+target_include_directories(bench_stl PRIVATE include)
 
 
 

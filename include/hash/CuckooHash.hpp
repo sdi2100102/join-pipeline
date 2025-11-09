@@ -4,7 +4,7 @@
 #include <utility>
 
 #define START_SIZE 100
-// #define LOAD_FACTOR 0.5 // load factor not used here
+#define LOAD_FACTOR 0.8
 #define MAX_ITTER 10
 
 template <typename K, typename V> struct Node {
@@ -164,7 +164,7 @@ public:
 
     MyHash() {
         this->size = START_SIZE;
-        // this->lf = LOAD_FACTOR;
+        this->lf = LOAD_FACTOR;
         this->table[0] = (Node<K,V>**)malloc(this->size * sizeof(Node<K,V>*));
         this->table[1] = (Node<K,V>**)malloc(this->size * sizeof(Node<K,V>*));
         for (size_t i = 0; i < this->size; i++) {
@@ -205,6 +205,11 @@ public:
     }
 
     void* emplace(K key, V value) { 
+
+        if ((this->filled + 1)*2 / (double)(this->size) > this->lf) {
+            rehash_table();
+        }
+
         Node<K,V> *currNode = new Node<K,V>{key, value};
 
         this->insert_node(currNode);

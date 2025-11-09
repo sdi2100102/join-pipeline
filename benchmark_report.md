@@ -1,0 +1,33 @@
+# Benchmark report on two different workstations
+
+## Benchmarks on join pipeline (plans.json)
+
+| Binary | Trials | Median (ms) |
+|---|---:|---:|
+| fast_stl | 1 | 175471 |
+| fast_cuckoo | 1 | 178318 |
+| fast_robin | 1 | 179614 |
+| fast_hopscotch | 1 | 216403 |
+
+| Binary | Trials | Median (ms) |
+|---|---:|---:|
+| fast_robin | 5 | 252905 |
+| fast_cuckoo | 5 | 258018 |
+| fast_stl | 5 | 262647 |
+| fast_hopscotch | 5 | 284415 |
+
+## Benchmarks on 10 million insertions and finds (64 bit values)
+
+| Binary | Trials | Median (ms) |
+|---|---:|---:|
+| bench_hopscotch | 10 | 452.500 |
+| bench_robin | 10 | 495.000 |
+| bench_stl | 10 | 529.000 |
+| bench_cuckoo | 10 | 633.500 |
+
+| Binary | Trials | Median (ms) |
+|---|---:|---:|
+| bench_hopscotch | 10 | 518.500 |
+| bench_robin | 10 | 873.500 |
+| bench_stl | 10 | 988.500 |
+| bench_cuckoo | 10 | 1200.500 |

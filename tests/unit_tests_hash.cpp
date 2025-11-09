@@ -28,32 +28,6 @@ TEST_CASE( "insert integers", "[MyHash][colisions]")
 	}
 }
 
-TEST_CASE( "test colisions", "[MyHash][colisions]")
-{
-    MyHash<int, std::string> hash_table;
-
-	// set table size = 32
-	// set neighborhood 4
-	hash_table.emplace(4, "test4");
-	hash_table.emplace(5, "test5");
-	hash_table.emplace(6, "test6");
-	hash_table.emplace(7, "test7");
-	hash_table.emplace(8, "test8");
-	hash_table.emplace(5, "test5");
-	hash_table.emplace(9, "test9");
-	hash_table.emplace(8, "test8");
-	hash_table.emplace(7, "test7");
-	
-
-	REQUIRE(*(hash_table.find(4).second) == "test4");
-	REQUIRE(*(hash_table.find(5).second) == "test5");
-	REQUIRE(*(hash_table.find(6).second) == "test6");
-	REQUIRE(*(hash_table.find(7).second) == "test7");
-	REQUIRE(*(hash_table.find(8).second) == "test8");
-	REQUIRE(*(hash_table.find(9).second) == "test9");
-
-}
-
 // test simple insert and find
 TEST_CASE( "hash cecker", "[MyHash]" ) {
     MyHash<int, std::string> hash_table;

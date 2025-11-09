@@ -9,3 +9,6 @@
 	- Benchmarks
 	- Cmake configuration
 	- Github actions
+
+## Instructions
+Binary files located in `./build/bin`

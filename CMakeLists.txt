@@ -123,6 +123,9 @@ add_executable(bench_hopscotch ${SIGMODPC_SRC} tests/bench.cpp)
 add_executable(bench_cuckoo ${SIGMODPC_SRC} tests/bench.cpp)
 add_executable(bench_stl ${SIGMODPC_SRC} tests/bench.cpp)
 
+# new: test_columnar executable using STL hash map
+add_executable(test_columnar ${SIGMODPC_SRC} tests/test_columnar.cpp)
+
 # For all executables
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_compile_definitions(run PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -240,6 +243,15 @@ set_target_properties(bench bench_robin bench_hopscotch bench_cuckoo bench_stl P
     RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${CMAKE_BINARY_DIR}/bin"
 )
 
+# new: add test_columnar to output directory group
+set_target_properties(test_columnar PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${CMAKE_BINARY_DIR}/bin"
+)
+
 target_link_libraries(build_database PRIVATE fmt duckdb)
 target_link_libraries(unit_tests_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 target_link_libraries(unit_tests_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
@@ -282,6 +294,11 @@ target_include_directories(bench_robin PRIVATE include)
 target_include_directories(bench_hopscotch PRIVATE include)
 target_include_directories(bench_cuckoo PRIVATE include)
 target_include_directories(bench_stl PRIVATE include)
+
+# new: wiring for test_columnar
+target_link_libraries(test_columnar PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+# test_columnar uses STL/hash test harness like unit_tests_stl (no DuckDB/json/sqlparser links)
+target_include_directories(test_columnar PRIVATE include)
 
 
 

@@ -1,3 +1,5 @@
+#pragma once
+
 #include <stdint.h>
 
 typedef struct {
@@ -35,6 +37,12 @@ static inline value_t make_int32(int32_t x) {
     value_t v = {0};
     v.bits |= (uint64_t)x << 1;
     return v;
+}
+
+static inline int32_t resolve_int32(value_t v) {
+	int32_t x = 0; 
+	x |= (int32_t)(v.bits >> 1);
+	return x;
 }
 
 static inline int is_string_ref(value_t v) {

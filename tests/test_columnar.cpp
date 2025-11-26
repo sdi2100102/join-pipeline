@@ -12,7 +12,6 @@
 #include <iostream> 
 #include "table.h"
 #include "attribute.h"
-#include "value_t.h"
 
 #ifdef USE_ROBIN
 #include "hash/RobinHash.hpp"
@@ -40,16 +39,24 @@
 #include <unistd.h>
 #endif
 
-value_t int_to_valt(auto value) {
+bool get_bitmap(const uint8_t* bitmap, uint16_t idx);
+
+value_t int_to_valt(int32_t value) {
     // to be implemented
+	std::cout << "VALUE:" << value << std::endl;
     return make_int32(value);
 }
 
+void insert_val(value_t val, size_t row_idx, size_t column_idx, std::vector<std::vector<value_t>>& results) {
+    results[row_idx][column_idx] = val; // might need a transfer function
+    // results[row_idx][column_idx].emplace<value_t>(std::move(val));
+}
+
 // handles (entire page? of) integers and inserts them to row-table
-void handle_int(const ColumnarTable& table, auto* page, size_t& row_idx, size_t& column_idx, std::vector<std::vector<value_t>>& results) {
+void handle_int(const ColumnarTable& table, std::byte* page, size_t& row_idx, size_t& column_idx, std::vector<std::vector<value_t>>& results) {
     auto num_rows = *reinterpret_cast<uint16_t*>(page);
     auto* data_begin = reinterpret_cast<int32_t*>(page + 4);
-    auto* bitmap = reinterpet_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+    auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
     uint16_t data_idx = 0;
     for (uint16_t i = 0; i < num_rows; ++i) {
         if (get_bitmap(bitmap, i)) {
@@ -69,31 +76,30 @@ void handle_int(const ColumnarTable& table, auto* page, size_t& row_idx, size_t&
 
 // TODO: change return type to Table
 std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable& table) {
-    namespace views = ranges::views;
-    std::vector<std::vector<value_t>> results(table.num_rows, std::vector<value_t>(table.columns.size(), value_t{}));
-    std::vector<DataType> types(table.columns.size());
-    auto task = [&](size_t begin, size_t end) {
-        for (size_t column_idx = begin; column_idx < end; ++column_idx) {
-            auto& column = table.columns[column_idx];
-            types[column_idx] = column.type;
-            size_t row_idx = 0;
-            for (auto* page: column.pages | views::transform([](auto* page) { return page->data; })) {
-                switch (column.type) {
-                case DataType::INT32: {
-                    handle_int(table, page, row_idx, column_idx, results);
-                    break;
-                }
-                case DataType::VARCHAR: {
-                    // handle this shit too
-                    // handle_varchar(table, page, row_idx, column_idx, results);
-                    break;
-                }
-                }
-            }
-        }
-    };
-    filter_tp.run(task, table.columns.size());
-    return results;
+	namespace views = ranges::views;
+	std::vector<std::vector<value_t>> results(table.num_rows, std::vector<value_t>(table.columns.size(), value_t{}));
+	std::vector<DataType> types(table.columns.size());
+	
+	for (size_t column_idx = 0; column_idx < table.columns.size(); ++column_idx) {
+		auto& column = table.columns[column_idx];
+		types[column_idx] = column.type;
+		size_t row_idx = 0;
+		for (auto* page: column.pages | views::transform([](auto* page) { return page->data; })) {
+			switch (column.type) {
+			case DataType::INT32: {
+				handle_int(table, page, row_idx, column_idx, results);
+				break;
+			}
+			case DataType::VARCHAR: {
+				// handle this shit too
+				// handle_varchar(table, page, row_idx, column_idx, results);
+				break;
+			}
+			}
+		}
+	}
+	
+	return results;
 }
 
 using RowTable = std::vector<std::vector<value_t>>;
@@ -113,6 +119,13 @@ TEST_CASE("Test columnar table", "")
 	attributes.push_back({DataType::INT32,"col1"});
 	attributes.push_back({DataType::INT32,"col2"});
 	attributes.push_back({DataType::INT32,"col3"});
+	attributes.push_back({DataType::INT32,"col4"});
+	attributes.push_back({DataType::INT32,"col5"});
+	attributes.push_back({DataType::INT32,"col6"});
+	attributes.push_back({DataType::INT32,"col7"});
+	attributes.push_back({DataType::INT32,"col8"});
+	attributes.push_back({DataType::INT32,"col9"});
+	attributes.push_back({DataType::INT32,"col10"});
 	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
 
 	DumpTable dump_table(&column_table);
@@ -130,14 +143,12 @@ TEST_CASE("Test columnar table", "")
 	{
 		for(size_t j=0; j<row_table.table()[i].size(); j++)
 		{
-			int32_t my_value = my_row_table[i][j].bits;
+			int32_t my_value = resolve_int32(my_row_table[i][j]);
 			int32_t value = std::get<int32_t>(row_table.table()[i][j]); 
 			std::cout << my_value << '/';
 			std::cout << value << ' ';
-			// CHECK(my_value == value);
+			REQUIRE(my_value == value);
 		}
 		std::cout << std::endl;
 	}
-
-	REQUIRE(1==1);
 }

@@ -169,6 +169,11 @@ std::string materialize_string(std::vector<std::vector<value_t>> row_table, size
 	// retrieve string location data from value_t
 	resolve_varchar(val, column_idx, page_idx, page_offset, string_size);
 
+	if (string_size == 0) {
+		std::string empty = "";
+		return empty;
+	}
+
 	
 	auto& column = col_table.columns[column_idx];
 	// TODO: check types?
@@ -209,11 +214,14 @@ std::string materialize_string(std::vector<std::vector<value_t>> row_table, size
 }
 // ++++ conversion done ++++
 
+// explicit empty string value_t, instead of empty value_t (value_t{})
+value_t valt_empty = make_varchar(0, 0, 0, 0);
+
 // TODO: change return type to Table
 std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable &table)
 {
 	namespace views = ranges::views;
-	std::vector<std::vector<value_t>> results(table.num_rows, std::vector<value_t>(table.columns.size(), value_t{}));
+	std::vector<std::vector<value_t>> results(table.num_rows, std::vector<value_t>(table.columns.size(), valt_empty)); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
 	std::vector<DataType> types(table.columns.size());
 
 	for (size_t column_idx = 0; column_idx < table.columns.size(); ++column_idx)
@@ -396,5 +404,72 @@ TEST_CASE("Test columnar table with strings", "[strings]")
 			}
 		}
 		// std::cout << std::endl;
+	}
+}
+
+TEST_CASE("Test columnar table with null strings", "[strings]")
+{
+	const std::string csv_path = "tests/test_set_columnar_null_strings.csv";
+
+	std::vector<struct Attribute> attributes;
+	attributes.push_back({DataType::INT32, "col1"});
+	attributes.push_back({DataType::VARCHAR, "col2"});
+	attributes.push_back({DataType::INT32, "col3"});
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+	DumpTable dump_table(&column_table);
+	dump_table.dump(std::cout);
+	std::cout << std::endl;
+
+	RowTable my_row_table;
+	my_row_table = my_from_columnar(column_table);
+
+	auto row_table = Table::from_columnar(column_table);
+
+	std::cout << "row table" << std::endl;
+
+	for (size_t i = 0; i < row_table.table().size(); i++)
+	{
+		for (size_t j = 0; j < row_table.table()[i].size(); j++)
+		{
+			if (j != 1) {
+				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
+				std::cout << value << " / ";
+				int32_t my_value = resolve_int32(my_row_table[i][j]);
+				std::cout << my_value << " | ";
+				REQUIRE(my_value == value);
+			}
+			else {
+				std::string val;
+				std::visit(
+        			[&](const auto& value) {
+            		using T = std::decay_t<decltype(value)>;
+            		if constexpr (std::is_same_v<T, std::string>) {
+                		return val.append(std::get<std::string>(row_table.table()[i][j]));
+            		} else {
+                		return val;
+           		 	}
+        		},
+        		row_table.table()[i][j]);
+
+				// std::string value = std::get<std::string>(row_table.table()[i][j]);
+				std::string value = val;
+				if (value == "") {
+					std::cout << "NULL / ";
+				}
+				else {
+					std::cout << value << " / ";
+				}
+				std::string my_value = materialize_string(my_row_table, i, j, column_table);
+				if (my_value == "") {
+					std::cout << "NULL | ";
+				}
+				else {
+					std::cout << my_value << " | ";
+				}
+				REQUIRE(my_value == value);
+			}
+		}
+		std::cout << std::endl;
 	}
 }

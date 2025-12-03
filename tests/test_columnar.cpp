@@ -81,6 +81,119 @@ void handle_int(const ColumnarTable &table, std::byte *page, size_t &row_idx, si
 	}
 }
 
+// ++++ FROM HERE ++++
+
+// change to something faster / less wastefull
+void update_value_t_varchar(value_t & v, uint16_t size) {
+	uint8_t column_idx;
+	uint32_t page_idx;
+	uint16_t page_offset;
+	uint16_t string_size;
+
+	resolve_varchar(v, column_idx, page_idx, page_offset, string_size);
+	string_size += size;
+	v = make_varchar(column_idx, page_idx, page_offset, string_size);
+}
+
+// TODO: check for null strings.
+// note: one idea: initialize table to null strings (similar to variant)
+// hanldes (entire page? of) strings and inserts them to row-table
+void handle_varchar(const ColumnarTable& table, std::byte *page, size_t page_idx, size_t& row_idx, size_t& column_idx, std::vector<std::vector<value_t>>& results) {
+    // std::cout << "varchar handler start" << std::endl;
+	auto num_rows = *reinterpret_cast<uint16_t*>(page);
+	// std::cout << "num_rows: " << num_rows << std::endl;
+    if (num_rows == 0xffff) { // string overflows
+		std::cout << "case one (0xffff) found" << std::endl;
+        auto num_chars = *reinterpret_cast<uint16_t*>(page + 2);
+        auto* data_begin = reinterpret_cast<char*>(page + 4);
+        std::string value{data_begin, data_begin + num_chars};
+		std::cout << "string found is: " << value << std::endl;
+		std::cout << "data_begin: " << data_begin << "data_end" << data_begin + num_chars << std::endl;
+        if (row_idx >= table.num_rows) {
+            throw std::runtime_error("row_idx");
+        }
+		// NEW IDEA: insert value_t with current info
+		value_t val_str = make_varchar(column_idx, page_idx, 4, num_chars);
+		results[row_idx++][column_idx] = val_str;
+		// str.insert(str.end(), data_begin, data_begin + num_chars);
+        // value_t val = string_to_valt(value);
+        // insert_val(val, row_idx++, column_idx, results); // nope
+    } else if (num_rows == 0xfffe) { // continuation from wrap
+		std::cout << "case two (0xfffe) found" << std::endl;
+        auto num_chars = *reinterpret_cast<uint16_t*>(page + 2);
+        auto* data_begin = reinterpret_cast<char*>(page + 4);
+
+		value_t str_val = results[row_idx - 1][column_idx];
+		// check and error
+		// update value_t
+		update_value_t_varchar(str_val, num_chars);
+		// NOTE: now i am working with value_t modification. Why? I was afraid that passing a parameter string would break with threads 
+		results[row_idx - 1][column_idx] = str_val;
+
+
+    } else {
+        auto num_non_null = *reinterpret_cast<uint16_t*>(page + 2);
+        auto* offset_begin = reinterpret_cast<uint16_t*>(page + 4);
+        auto* data_begin = reinterpret_cast<char*>(page + 4 + num_non_null * 2);
+        auto* string_begin = data_begin;
+		auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+        uint16_t data_idx = 0;
+		uint16_t save_offset;
+		uint16_t save_size;
+        for (uint16_t i = 0; i < num_rows; i++) {
+            if (get_bitmap(bitmap, i)) {
+                auto offset = offset_begin[data_idx++];
+                std::string value{string_begin, data_begin + offset};
+				save_offset = string_begin - (char*)page;
+				save_size = (data_begin + offset) - string_begin;
+                string_begin = data_begin + offset;
+                if (row_idx >= table.num_rows) {
+                    throw std::runtime_error("row_idx");
+                }
+                // insert to results[row_idx++][column_idx]
+                // i suppose we don't get overflow strings here
+				value_t val_str = make_varchar(column_idx, page_idx, save_offset, save_size); 
+				results[row_idx++][column_idx] = val_str;
+				// convert
+				// insert it
+            } else {
+                ++row_idx;
+            }
+        }
+    }
+}
+
+// ++++ TO HERE ++++
+// ++++ conversion func ++++
+std::string materialize_string(std::vector<std::vector<value_t>> row_table, size_t i, size_t j, ColumnarTable &col_table) {
+	// retrieve value_t	
+	value_t val = row_table[i][j];
+
+	uint8_t column_idx;
+	uint32_t page_idx;
+	uint16_t page_offset;
+	uint16_t string_size;
+
+	// retrieve string location data from value_t
+	resolve_varchar(val, column_idx, page_idx, page_offset, string_size);
+
+	// find the page from columnar table
+	auto& column = col_table.columns[column_idx];
+	// TODO: check types?
+	auto *page = column.pages[page_idx];
+
+	// TODO: Handle case of multiple pages per string
+
+	// materialize the string
+	auto *data_begin = reinterpret_cast<char*>(page);
+	data_begin += page_offset;
+	std::string final_value{data_begin, data_begin + string_size};
+
+	// return the string
+	return final_value;
+}
+// ++++ conversion done ++++
+
 // TODO: change return type to Table
 std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable &table)
 {
@@ -93,6 +206,7 @@ std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable &table)
 		auto &column = table.columns[column_idx];
 		types[column_idx] = column.type;
 		size_t row_idx = 0;
+		size_t page_idx = 0;
 		for (auto *page : column.pages | views::transform([](auto *page)
 														  { return page->data; }))
 		{
@@ -106,10 +220,12 @@ std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable &table)
 			case DataType::VARCHAR:
 			{
 				// handle this shit too
-				// handle_varchar(table, page, row_idx, column_idx, results);
+				// std::cout << "calling varchar handler" << std::endl;
+				handle_varchar(table, page, page_idx, row_idx, column_idx, results);
 				break;
 			}
 			}
+			page_idx++;
 		}
 	}
 
@@ -223,4 +339,47 @@ TEST_CASE("Test value_t for int32 max value", "[value_t]")
 	x=resolve_int32(v);
 	REQUIRE(x==2147483647);
 	REQUIRE(!is_varchar(v));
+}
+
+TEST_CASE("Test columnar table with strings", "[strings]")
+{
+	const std::string csv_path = "tests/test_set_columnar_strings.csv";
+
+	std::vector<struct Attribute> attributes;
+	attributes.push_back({DataType::INT32, "col1"});
+	attributes.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+	DumpTable dump_table(&column_table);
+	dump_table.dump(std::cout);
+	std::cout << std::endl;
+
+	RowTable my_row_table;
+	my_row_table = my_from_columnar(column_table);
+
+	auto row_table = Table::from_columnar(column_table);
+
+	std::cout << "row table" << std::endl;
+
+	for (size_t i = 0; i < row_table.table().size(); i++)
+	{
+		for (size_t j = 0; j < row_table.table()[i].size(); j++)
+		{
+			if (j == 0) {
+				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
+				std::cout << value << " / ";
+				int32_t my_value = resolve_int32(my_row_table[i][j]);
+				std::cout << my_value << " | ";
+				REQUIRE(my_value == value);
+			}
+			else {
+				std::string value = std::get<std::string>(row_table.table()[i][j]);
+				std::cout << value << " / ";
+				std::string my_value = materialize_string(my_row_table, i, j, column_table);
+				std::cout << my_value << " | ";
+				REQUIRE(my_value == value);
+			}
+		}
+		std::cout << std::endl;
+	}
 }

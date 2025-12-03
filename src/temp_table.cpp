@@ -37,7 +37,7 @@
 // void handle_int(const ColumnarTable& table, auto* page, size_t& row_idx, size_t& column_idx, std::vector<std::vector<value_t>>& results) {
 //     auto num_rows = *reinterpret_cast<uint16_t*>(page);
 //     auto* data_begin = reinterpret_cast<int32_t*>(page + 4);
-//     auto* bitmap = reinterpet_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+//     auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
 //     uint16_t data_idx = 0;
 //     for (uint16_t i = 0; i < num_rows; ++i) {
 //         if (get_bitmap(bitmap, i)) {

@@ -103,26 +103,18 @@ void handle_varchar(const ColumnarTable& table, std::byte *page, size_t page_idx
 	auto num_rows = *reinterpret_cast<uint16_t*>(page);
 	// std::cout << "num_rows: " << num_rows << std::endl;
     if (num_rows == 0xffff) { // string overflows
-		std::cout << "case one (0xffff) found" << std::endl;
         auto num_chars = *reinterpret_cast<uint16_t*>(page + 2);
         auto* data_begin = reinterpret_cast<char*>(page + 4);
         std::string value{data_begin, data_begin + num_chars};
-		std::cout << "string found is: " << value << std::endl;
-		std::cout << "data_begin: " << data_begin << "data_end" << data_begin + num_chars << std::endl;
         if (row_idx >= table.num_rows) {
             throw std::runtime_error("row_idx");
         }
 		// NEW IDEA: insert value_t with current info
 		value_t val_str = make_varchar(column_idx, page_idx, 4, num_chars);
 		results[row_idx++][column_idx] = val_str;
-		// str.insert(str.end(), data_begin, data_begin + num_chars);
-        // value_t val = string_to_valt(value);
-        // insert_val(val, row_idx++, column_idx, results); // nope
     } else if (num_rows == 0xfffe) { // continuation from wrap
-		std::cout << "case two (0xfffe) found" << std::endl;
         auto num_chars = *reinterpret_cast<uint16_t*>(page + 2);
         auto* data_begin = reinterpret_cast<char*>(page + 4);
-
 		value_t str_val = results[row_idx - 1][column_idx];
 		// check and error
 		// update value_t
@@ -177,20 +169,43 @@ std::string materialize_string(std::vector<std::vector<value_t>> row_table, size
 	// retrieve string location data from value_t
 	resolve_varchar(val, column_idx, page_idx, page_offset, string_size);
 
-	// find the page from columnar table
+	
 	auto& column = col_table.columns[column_idx];
 	// TODO: check types?
-	auto *page = column.pages[page_idx];
 
-	// TODO: Handle case of multiple pages per string
+	// TODO: Handle case of multiple pages per string // done? further testing (works for 2 pages) (works for 3 pages as well)
+	// docs say 8192 - 7 = 8185
+	// testing says the page holds 8188
+	if (string_size > 8185) {
+		
+		uint16_t size_remains = string_size;
+		uint16_t curr_size;
+		uint32_t curr_page = page_idx;
+		std::string final_value;
+		while (size_remains > 0) {
+			curr_size = 8188;
+			if (size_remains < curr_size) {
+				curr_size = size_remains;
+			}
+			auto *page = column.pages[curr_page];
+			auto *data_begin = reinterpret_cast<char*>(page);
+			data_begin += 4; // fixed offset?
+			final_value.insert(final_value.end(), data_begin, data_begin + curr_size);
+			size_remains -= curr_size;
+		}
+		return final_value;
+	}
+	else {
+		auto *page = column.pages[page_idx];
 
-	// materialize the string
-	auto *data_begin = reinterpret_cast<char*>(page);
-	data_begin += page_offset;
-	std::string final_value{data_begin, data_begin + string_size};
+		// materialize the string
+		auto *data_begin = reinterpret_cast<char*>(page);
+		data_begin += page_offset;
+		std::string final_value{data_begin, data_begin + string_size};
 
-	// return the string
-	return final_value;
+		// return the string
+		return final_value;
+	}
 }
 // ++++ conversion done ++++
 
@@ -367,19 +382,19 @@ TEST_CASE("Test columnar table with strings", "[strings]")
 		{
 			if (j == 0) {
 				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
-				std::cout << value << " / ";
+				// std::cout << value << " / ";
 				int32_t my_value = resolve_int32(my_row_table[i][j]);
-				std::cout << my_value << " | ";
+				// std::cout << my_value << " | ";
 				REQUIRE(my_value == value);
 			}
 			else {
 				std::string value = std::get<std::string>(row_table.table()[i][j]);
-				std::cout << value << " / ";
+				// std::cout << value << " / ";
 				std::string my_value = materialize_string(my_row_table, i, j, column_table);
-				std::cout << my_value << " | ";
+				// std::cout << my_value << " | ";
 				REQUIRE(my_value == value);
 			}
 		}
-		std::cout << std::endl;
+		// std::cout << std::endl;
 	}
 }

@@ -7,6 +7,9 @@ typedef struct
 	uint64_t bits;
 } value_t;
 
+// defines a constant to represent null int32_t values in the table
+constexpr value_t VALTNAN{0x8000000000000000ULL}; // lsb = 0 -> int32_t, msb = 1 -> invalid number
+
 /* varchar reference layout:
    bit  0      : is_string (1)
    bits 1..6   : column_idx (6)

@@ -41,6 +41,66 @@
 
 bool get_bitmap(const uint8_t *bitmap, uint16_t idx);
 
+// credit to efthymi for this one
+std::vector<struct Attribute>
+infer_attributes_from_csv(const std::string& csv_path) {
+    std::ifstream file(csv_path);
+    if (!file.is_open()) {
+        throw std::runtime_error("Could not open CSV file: " + csv_path);
+    }
+
+    std::string header_line;
+    std::getline(file, header_line);
+
+    std::vector<std::string> column_names;
+    std::istringstream header_stream(header_line);
+    std::string column_name;
+    while (std::getline(header_stream, column_name, ',')) {
+        column_names.push_back(column_name);
+    }
+
+    std::vector<DataType> inferred_types(column_names.size(), DataType::INT32);
+
+    // Read a sample of rows to infer types
+    std::string data_line;
+    int sample_rows = 0;
+    while (std::getline(file, data_line) && sample_rows < 10) {
+        std::istringstream data_stream(data_line);
+        std::string value;
+        size_t col_idx = 0;
+
+        while (std::getline(data_stream, value, ',') &&
+            col_idx < column_names.size()) {
+            // If already marked as VARCHAR, skip
+            if (inferred_types[col_idx] == DataType::VARCHAR) {
+                col_idx++;
+                continue;
+            }
+
+            // Try to parse as int32
+            int32_t int_val;
+            auto [ptr, ec] =
+                std::from_chars(value.data(), value.data() + value.size(), int_val);
+
+            // If parsing fails or doesn't consume entire value, it's a VARCHAR
+            if (ec != std::errc() || ptr != value.data() + value.size()) {
+                inferred_types[col_idx] = DataType::VARCHAR;
+            }
+
+            col_idx++;
+        }
+        sample_rows++;
+    }
+
+    // Build attributes vector
+    std::vector<struct Attribute> attributes;
+    for (size_t i = 0; i < column_names.size(); i++) {
+        attributes.push_back({ inferred_types[i], column_names[i] });
+    }
+
+    return attributes;
+}
+
 value_t int_to_valt(int32_t value)
 {
 	// to be implemented
@@ -295,29 +355,14 @@ TEST_CASE("Test columnar table", "")
 {
 	const std::string csv_path = "tests/test_set_columnar.csv";
 
-	std::vector<struct Attribute> attributes;
-	attributes.push_back({DataType::INT32, "col1"});
-	attributes.push_back({DataType::INT32, "col2"});
-	attributes.push_back({DataType::INT32, "col3"});
-	attributes.push_back({DataType::INT32, "col4"});
-	attributes.push_back({DataType::INT32, "col5"});
-	attributes.push_back({DataType::INT32, "col6"});
-	attributes.push_back({DataType::INT32, "col7"});
-	attributes.push_back({DataType::INT32, "col8"});
-	attributes.push_back({DataType::INT32, "col9"});
-	attributes.push_back({DataType::INT32, "col10"});
-	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 
-	// DumpTable dump_table(&column_table);
-	// dump_table.dump(std::cout);
-	// std::cout << std::endl;
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
 
 	RowTable my_row_table;
 	my_row_table = my_from_columnar(column_table);
 
 	auto row_table = Table::from_columnar(column_table);
-
-	// std::cout << "row table" << std::endl;
 
 	for (size_t i = 0; i < row_table.table().size(); i++)
 	{
@@ -325,11 +370,8 @@ TEST_CASE("Test columnar table", "")
 		{
 			int32_t my_value = resolve_int32(my_row_table[i][j]);
 			int32_t value = std::get<int32_t>(row_table.table()[i][j]);
-			// std::cout << my_value << '/';
-			// std::cout << value << ' ';
 			REQUIRE(my_value == value);
 		}
-		// std::cout << std::endl;
 	}
 
 	std::cout << "test 1 done" <<std::endl;
@@ -405,21 +447,15 @@ TEST_CASE("Test columnar table with strings", "[strings]")
 {
 	const std::string csv_path = "tests/test_set_columnar_strings.csv";
 
-	std::vector<struct Attribute> attributes;
-	attributes.push_back({DataType::INT32, "col1"});
-	attributes.push_back({DataType::VARCHAR, "col2"});
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
 	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
 
-	// DumpTable dump_table(&column_table);
-	// dump_table.dump(std::cout);
-	// std::cout << std::endl;
 
 	RowTable my_row_table;
 	my_row_table = my_from_columnar(column_table);
 
 	auto row_table = Table::from_columnar(column_table);
-
-	// std::cout << "row table" << std::endl;
 
 	for (size_t i = 0; i < row_table.table().size(); i++)
 	{
@@ -428,21 +464,20 @@ TEST_CASE("Test columnar table with strings", "[strings]")
 			if (j == 0)
 			{
 				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
-				// std::cout << value << " / ";
+
 				int32_t my_value = resolve_int32(my_row_table[i][j]);
-				// std::cout << my_value << " | ";
+
 				REQUIRE(my_value == value);
 			}
 			else
 			{
 				std::string value = std::get<std::string>(row_table.table()[i][j]);
-				// std::cout << value << " / ";
+
 				std::string my_value = materialize_string(my_row_table, i, j, column_table);
-				// std::cout << my_value << " | ";
+
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
 	}
 
 	std::cout << "test 6 done" <<std::endl;
@@ -452,22 +487,16 @@ TEST_CASE("Test columnar table with null strings", "[strings]")
 {
 	const std::string csv_path = "tests/test_set_columnar_null_strings.csv";
 
-	std::vector<struct Attribute> attributes;
-	attributes.push_back({DataType::INT32, "col1"});
-	attributes.push_back({DataType::VARCHAR, "col2"});
-	attributes.push_back({DataType::INT32, "col3"});
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
 	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
 
-	// DumpTable dump_table(&column_table);
-	// dump_table.dump(std::cout);
-	// std::cout << std::endl;
 
 	RowTable my_row_table;
 	my_row_table = my_from_columnar(column_table);
 
 	auto row_table = Table::from_columnar(column_table);
 
-	// std::cout << "row table" << std::endl;
 
 	for (size_t i = 0; i < row_table.table().size(); i++)
 	{
@@ -476,9 +505,9 @@ TEST_CASE("Test columnar table with null strings", "[strings]")
 			if (j != 1)
 			{
 				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
-				// std::cout << value << " / ";
+
 				int32_t my_value = resolve_int32(my_row_table[i][j]);
-				// std::cout << my_value << " | ";
+
 				REQUIRE(my_value == value);
 			}
 			else
@@ -497,31 +526,15 @@ TEST_CASE("Test columnar table with null strings", "[strings]")
 							return val;
 						}
 					},
-					row_table.table()[i][j]);
+				row_table.table()[i][j]);
 
-				// std::string value = std::get<std::string>(row_table.table()[i][j]);
 				std::string value = val;
-				if (value == "")
-				{
-					// std::cout << "NULL / ";
-				}
-				else
-				{
-					// std::cout << value << " / ";
-				}
+
 				std::string my_value = materialize_string(my_row_table, i, j, column_table);
-				if (my_value == "")
-				{
-					// std::cout << "NULL | ";
-				}
-				else
-				{
-					// std::cout << my_value << " | ";
-				}
+
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
 	}
 
 	std::cout << "test 7 done" <<std::endl;
@@ -531,27 +544,14 @@ TEST_CASE("Test columnar table with production csv", "[complete csv]")
 {
 	const std::string csv_path = "imdb/title.csv";
 
-	std::vector<struct Attribute> attributes;
-	attributes.push_back({DataType::INT32, "col1"});
-	attributes.push_back({DataType::VARCHAR, "col2"});
-	attributes.push_back({DataType::VARCHAR, "col3"});
-	attributes.push_back({DataType::INT32, "col4"});
-	attributes.push_back({DataType::INT32, "col5"});
-	attributes.push_back({DataType::INT32, "col6"});
-	attributes.push_back({DataType::VARCHAR, "col7"});
-	attributes.push_back({DataType::INT32, "col8"});
-	attributes.push_back({DataType::INT32, "col9"});
-	attributes.push_back({DataType::INT32, "col10"});
-	attributes.push_back({DataType::VARCHAR, "col11"});
-	attributes.push_back({DataType::VARCHAR, "col12"});
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
 	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
 
 	RowTable my_row_table;
 	my_row_table = my_from_columnar(column_table);
 
 	auto row_table = Table::from_columnar(column_table);
-
-	// std::cout << "row table" << std::endl;
 
 	for (size_t i = 0; i < row_table.table().size(); i++)
 	{

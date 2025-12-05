@@ -228,10 +228,10 @@ void handle_varchar(const ColumnarTable &table, std::byte *page, size_t page_idx
 
 // ++++ TO HERE ++++
 // ++++ conversion func ++++
-std::string materialize_string(std::vector<std::vector<value_t>> &row_table, size_t i, size_t j, ColumnarTable &col_table)
+std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> &row_table, size_t i, size_t j, ColumnarTable &col_table)
 {
 	// retrieve value_t
-	value_t val = row_table[i][j];
+	value_t val = row_table.second[i][j];
 
 	uint8_t column_idx;
 	uint32_t page_idx;
@@ -247,7 +247,8 @@ std::string materialize_string(std::vector<std::vector<value_t>> &row_table, siz
 		return empty;
 	}
 
-	auto &column = col_table.columns[column_idx];
+	const ColumnarTable *col_table2 = row_table.first[column_idx];
+	auto &column = col_table2->columns[column_idx];
 	// TODO: check types?
 
 	// TODO: Handle case of multiple pages per string // done? further testing (works for 2 pages) (works for 3 pages as well)
@@ -289,9 +290,9 @@ std::string materialize_string(std::vector<std::vector<value_t>> &row_table, siz
 	}
 }
 
-bool materialize_int32(std::vector<std::vector<value_t>> &row_table, size_t i, size_t j, int32_t &value)
+bool materialize_int32(std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> &row_table, size_t i, size_t j, int32_t &value)
 {
-	value_t val = row_table[i][j];
+	value_t val = row_table.second[i][j];
 	if (val.bits == VALTNAN.bits)
 	{
 		return false;
@@ -305,10 +306,10 @@ bool materialize_int32(std::vector<std::vector<value_t>> &row_table, size_t i, s
 value_t valt_empty = make_varchar(0, 0, 0, 0);
 
 // TODO: change return type to Table
-std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable &table)
+std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> my_from_columnar(const ColumnarTable &table)
 {
 	namespace views = ranges::views;
-	std::vector<std::vector<value_t>> results(table.num_rows, std::vector<value_t>(table.columns.size(), valt_empty)); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
+	std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> results(std::vector<const ColumnarTable*>(table.num_rows, &table),std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(table.columns.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
 	std::vector<DataType> types(table.columns.size());
 
 	for (size_t column_idx = 0; column_idx < table.columns.size(); ++column_idx)
@@ -324,14 +325,14 @@ std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable &table)
 			{
 			case DataType::INT32:
 			{
-				handle_int(table, page, row_idx, column_idx, results);
+				handle_int(table, page, row_idx, column_idx, results.second);
 				break;
 			}
 			case DataType::VARCHAR:
 			{
 				// handle this shit too
 				// std::cout << "calling varchar handler" << std::endl;
-				handle_varchar(table, page, page_idx, row_idx, column_idx, results);
+				handle_varchar(table, page, page_idx, row_idx, column_idx, results.second);
 				break;
 			}
 			}
@@ -342,8 +343,8 @@ std::vector<std::vector<value_t>> my_from_columnar(const ColumnarTable &table)
 	return results;
 }
 
-using RowTable = std::vector<std::vector<value_t>>;
-using Iterator = RowTable::iterator;
+using RowTable = std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>>;
+// using Iterator = RowTable::iterator;
 
 // RowTable my_from_columnar(const ColumnarTable& column_table)
 // {
@@ -368,7 +369,7 @@ TEST_CASE("Test columnar table", "")
 	{
 		for (size_t j = 0; j < row_table.table()[i].size(); j++)
 		{
-			int32_t my_value = resolve_int32(my_row_table[i][j]);
+			int32_t my_value = resolve_int32(my_row_table.second[i][j]);
 			int32_t value = std::get<int32_t>(row_table.table()[i][j]);
 			REQUIRE(my_value == value);
 		}
@@ -465,7 +466,7 @@ TEST_CASE("Test columnar table with strings", "[strings]")
 			{
 				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
 
-				int32_t my_value = resolve_int32(my_row_table[i][j]);
+				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
 
 				REQUIRE(my_value == value);
 			}
@@ -506,7 +507,7 @@ TEST_CASE("Test columnar table with null strings", "[strings]")
 			{
 				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
 
-				int32_t my_value = resolve_int32(my_row_table[i][j]);
+				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
 
 				REQUIRE(my_value == value);
 			}

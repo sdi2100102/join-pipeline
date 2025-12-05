@@ -115,6 +115,7 @@ add_executable(unit_tests_hash_robin ${SIGMODPC_SRC} tests/unit_tests_hash.cpp t
 add_executable(unit_tests_hash_hopscotch ${SIGMODPC_SRC} tests/unit_tests_hash.cpp tests/unit_tests_hash_db.cpp)
 add_executable(unit_tests_hash_cuckoo ${SIGMODPC_SRC} tests/unit_tests_hash.cpp tests/unit_tests_hash_db.cpp)
 add_executable(build_database tests/build_database.cpp)
+add_executable(test_value tests/test_value.cpp)
 
 # Add bench executable and a set of hash-variant bench targets (mirror run variants)
 add_executable(bench ${SIGMODPC_SRC} tests/bench.cpp)
@@ -223,7 +224,8 @@ target_include_directories(bench_stl PRIVATE include)
 # Place selected executables in build/bin
 set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast_hopscotch fast_cuckoo fast_stl
                       unit_tests_stl unit_tests_robin unit_tests_hopscotch unit_tests_cuckoo
-                      unit_tests_hash_stl unit_tests_hash_robin unit_tests_hash_hopscotch unit_tests_hash_cuckoo PROPERTIES
+                      unit_tests_hash_stl unit_tests_hash_robin unit_tests_hash_hopscotch unit_tests_hash_cuckoo
+                      test_value PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
@@ -245,6 +247,7 @@ target_link_libraries(unit_tests_stl PRIVATE re2 range-v3 fmt Catch2::Catch2With
 target_link_libraries(unit_tests_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 target_link_libraries(unit_tests_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 target_link_libraries(unit_tests_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(test_value PRIVATE Catch2::Catch2WithMain)
 
 # link/hash variants for unit_tests_hash
 target_link_libraries(unit_tests_hash_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
@@ -265,6 +268,7 @@ target_include_directories(unit_tests_stl PRIVATE include)
 target_include_directories(unit_tests_robin PRIVATE include)
 target_include_directories(unit_tests_hopscotch PRIVATE include)
 target_include_directories(unit_tests_cuckoo PRIVATE include)
+target_include_directories(test_value PRIVATE include)
 
 # include for hash tests
 target_include_directories(unit_tests_hash_stl PRIVATE include)

@@ -17,6 +17,8 @@
 
 typedef uint64_t value_t;
 
+constexpr value_t VALNAN{0x8000000000000000ULL}; // lsb = 0 -> int32_t, msb = 1 -> invalid number
+
 typedef struct {
 	uint8_t table_idx;
 	uint8_t column_idx;

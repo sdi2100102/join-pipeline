@@ -1,0 +1,36 @@
+#pragma once
+#include <plan.h>
+#include "table.h"  
+#include "value.h" 
+
+constexpr size_t INDEX_PAGE_SIZE = 8192;
+
+struct alignas(8) IndexPage {
+	std::byte data[INDEX_PAGE_SIZE];
+};
+
+struct IndexColumn {
+	DataType type;
+	std::vector<IndexPage*> pages;
+
+	IndexColumn(DataType data_type)
+		: type(data_type)
+		, pages() {
+	}
+
+	IndexPage* new_page() {
+		auto ret = new IndexPage;
+		pages.push_back(ret);
+		return ret;
+	}
+};
+
+struct ColumnarIndex {
+	size_t num_rows{ 0 };
+	std::vector<IndexColumn> columns;
+	ColumnarTable to_columnar() const;
+	static ColumnarIndex from_columnar(const ColumnarTable& table);
+
+};
+
+ColumnarIndex emplace_ref_vector(const std::vector<value_t>& ref_vector); // TODO: remove

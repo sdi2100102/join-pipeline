@@ -22,7 +22,7 @@
 #include "value.h"
 #include <optional>
 
-#define DEBUG true
+#define DEBUG false
 
 std::vector<struct Attribute> infer_attributes_from_csv(const std::string& csv_path) {
 	std::ifstream file(csv_path);
@@ -109,8 +109,92 @@ static void dump_index(const ColumnarIndex& index) {
 	}
 }
 
-TEST_CASE("Test reference creation") {
-	const std::string csv_path = "tests/test_set.csv";
+static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index) {
+	// Check if row counts match
+	if (table.num_rows != index.num_rows)
+		return false;
+	
+	// Check if column counts match
+	if (table.columns.size() != index.columns.size())
+		return false;
+	
+	// Extract all values from table (raw int32 values)
+	std::vector<std::vector<std::optional<int32_t>>> table_values;
+	table_values.reserve(table.columns.size());
+	
+	for (auto& column : table.columns) {
+		std::vector<std::optional<int32_t>> values(table.num_rows);
+		size_t row_idx = 0;
+		
+		for (auto* page_ptr : column.pages) {
+			auto* page = page_ptr->data;
+			auto num_rows = *reinterpret_cast<const uint16_t*>(page);
+			auto* data_begin = reinterpret_cast<const int32_t*>(page + 4);
+			auto* bitmap = reinterpret_cast<const uint8_t*>(
+				page + PAGE_SIZE - (num_rows + 7) / 8);
+			
+			uint16_t data_idx = 0;
+			for (uint16_t i = 0; i < num_rows; ++i) {
+				if (idx_get_bitmap(bitmap, i)) {
+					values[row_idx] = data_begin[data_idx++];
+				}
+				++row_idx;
+			}
+		}
+		table_values.emplace_back(std::move(values));
+	}
+	
+	// Extract all values from index and resolve int32 values
+	std::vector<std::vector<std::optional<int32_t>>> index_values;
+	index_values.reserve(index.columns.size());
+	
+	for (auto& column : index.columns) {
+		std::vector<std::optional<int32_t>> values(index.num_rows);
+		size_t row_idx = 0;
+		
+		for (auto* page_ptr : column.pages) {
+			auto* page = page_ptr->data;
+			auto num_rows = *reinterpret_cast<const uint16_t*>(page);
+			auto* data_begin = reinterpret_cast<const value_t*>(page + 4);
+			auto* bitmap = reinterpret_cast<const uint8_t*>(
+				page + INDEX_PAGE_SIZE - (num_rows + 7) / 8);
+			
+			uint16_t data_idx = 0;
+			for (uint16_t i = 0; i < num_rows; ++i) {
+				if (idx_get_bitmap(bitmap, i)) {
+					values[row_idx] = resolve_int32(data_begin[data_idx++]);
+				}
+				++row_idx;
+			}
+		}
+		index_values.emplace_back(std::move(values));
+	}
+	
+	// Compare all values
+	for (size_t col = 0; col < table_values.size(); ++col) {
+		for (size_t row = 0; row < table.num_rows; ++row) {
+			const auto& table_val = table_values[col][row];
+			const auto& index_val = index_values[col][row];
+			
+			// Both NULL
+			if (!table_val.has_value() && !index_val.has_value())
+				continue;
+			
+			// One NULL, one not
+			if (table_val.has_value() != index_val.has_value())
+				return false;
+			
+			// Both have values - compare them
+			if (table_val.value() != index_val.value())
+				return false;
+		}
+	}
+	
+	return true;
+}
+
+TEST_CASE("Test conversion from columnar") {
+	const std::string csv_path = "tests/test_set_large_int.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	ColumnarTable table = Table::from_csv(attributes, csv_path, NULL);
 	ColumnarIndex index = ColumnarIndex::from_columnar(table);
@@ -119,20 +203,39 @@ TEST_CASE("Test reference creation") {
 		std::cout << "Dump Table\n";
 		Table row_table = Table::from_columnar(table);
 		row_table.print(row_table.table());
+		dump_index(index);
 	}
+	
+	REQUIRE(tables_match(table, index));
 }
 
 TEST_CASE("Test reference emplacement") {
-	std::vector<int32_t> inputs = { 1,2,3 };
+	ColumnarIndex index;
 	std::vector<value_t> ref_vector;
-	for (auto& x : inputs) {
+
+	std::vector<int32_t> col1 = { 1,2,3 };
+	for (auto& x : col1) {
 		value_t v = make_int32(x);
 		ref_vector.push_back(v);
 	}
+	index.columns.emplace_back(DataType::INT32);
+	emplace_ref_vector(index,ref_vector,0);
+	ref_vector.clear();
 
-	ColumnarIndex table = emplace_ref_vector(ref_vector);
+	index.columns.emplace_back(DataType::INT32);
+
+	std::vector<int32_t> col2 = { 4,5,6 };
+	for (auto& x : col2) {
+		value_t v = make_int32(x);
+		ref_vector.push_back(v);
+	}
+	index.columns.emplace_back(DataType::INT32);
+	emplace_ref_vector(index,ref_vector,2);
+	ref_vector.clear();
+
+	index.columns.emplace_back(DataType::INT32);
 
 	if (DEBUG) {
-		dump_index(table);
+		dump_index(index);
 	}
 }

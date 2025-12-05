@@ -33,4 +33,4 @@ struct ColumnarIndex {
 
 };
 
-ColumnarIndex emplace_ref_vector(const std::vector<value_t>& ref_vector); // TODO: remove
+void emplace_ref_vector(ColumnarIndex& index, const std::vector<value_t>& ref_vector, size_t col_idx); // TODO: remove

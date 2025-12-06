@@ -228,7 +228,7 @@ void handle_varchar(const ColumnarTable &table, std::byte *page, size_t page_idx
 
 // ++++ TO HERE ++++
 // ++++ conversion func ++++
-std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> &row_table, size_t i, size_t j, ColumnarTable &col_table)
+std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> &row_table, size_t i, size_t j)
 {
 	// retrieve value_t
 	value_t val = row_table.second[i][j];
@@ -247,8 +247,8 @@ std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::
 		return empty;
 	}
 
-	const ColumnarTable *col_table2 = row_table.first[column_idx];
-	auto &column = col_table2->columns[column_idx];
+	const ColumnarTable *col_table = row_table.first[column_idx];
+	auto &column = col_table->columns[column_idx];
 	// TODO: check types?
 
 	// TODO: Handle case of multiple pages per string // done? further testing (works for 2 pages) (works for 3 pages as well)
@@ -474,7 +474,7 @@ TEST_CASE("Test columnar table with strings", "[strings]")
 			{
 				std::string value = std::get<std::string>(row_table.table()[i][j]);
 
-				std::string my_value = materialize_string(my_row_table, i, j, column_table);
+				std::string my_value = materialize_string(my_row_table, i, j);
 
 				REQUIRE(my_value == value);
 			}
@@ -531,7 +531,7 @@ TEST_CASE("Test columnar table with null strings", "[strings]")
 
 				std::string value = val;
 
-				std::string my_value = materialize_string(my_row_table, i, j, column_table);
+				std::string my_value = materialize_string(my_row_table, i, j);
 
 				REQUIRE(my_value == value);
 			}
@@ -545,8 +545,19 @@ TEST_CASE("Test columnar table with production csv", "[complete csv]")
 {
 	const std::string csv_path = "imdb/title.csv";
 
-	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
-
+	std::vector<struct Attribute> attributes;
+	attributes.push_back({DataType::INT32, "col1"});
+	attributes.push_back({DataType::VARCHAR, "col2"});
+	attributes.push_back({DataType::VARCHAR, "col3"});
+	attributes.push_back({DataType::INT32, "col4"});
+	attributes.push_back({DataType::INT32, "col5"});
+	attributes.push_back({DataType::INT32, "col6"});
+	attributes.push_back({DataType::VARCHAR, "col7"});
+	attributes.push_back({DataType::INT32, "col8"});
+	attributes.push_back({DataType::INT32, "col9"});
+	attributes.push_back({DataType::INT32, "col10"});
+	attributes.push_back({DataType::VARCHAR, "col11"});
+	attributes.push_back({DataType::VARCHAR, "col12"});
 	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
 
 	RowTable my_row_table;
@@ -621,7 +632,7 @@ TEST_CASE("Test columnar table with production csv", "[complete csv]")
 
 				std::string value = val;
 
-				std::string my_value = materialize_string(my_row_table, i, j, column_table);
+				std::string my_value = materialize_string(my_row_table, i, j);
 
 				REQUIRE(my_value == value);
 			}

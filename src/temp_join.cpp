@@ -349,9 +349,9 @@
 
 
 
+// namespace MyJoin {
 
-
-// using ExecuteResult = std::vector<std::vector<value_t>>;
+// using ExecuteResult = std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>>;;
 
 // // TODO: check how tables are initialized before calling
 // struct JoinAlgorithm  {
@@ -373,7 +373,7 @@
 //         if (build_left) {
 //             // this for loop inserts all row ids that match a key int32_t one hash table item.
 //             // it stores one such bucket for every individual int32_t in the left table
-//             for (auto&& [idx, record]: left | views::enumerate) {
+//             for (auto&& [idx, record]: left.second | views::enumerate) {
 //                 // changes begin here
 //                 value_t val = record[left_col];
 //                 if (is_varchar(val)) {
@@ -393,7 +393,7 @@
 //             // left table done
 
 //             // right table
-//             for (auto& right_record: right) {
+//             for (auto& right_record: right.second) {
 //                 value_t val = right_record[right_col];
 //                 if (is_varchar(val)) {
 //                     std::cout << "MAJOR ERROR2: assumption of int32_t keys was false" << std::cout;
@@ -406,7 +406,7 @@
 //                 }
                 
 //                 for (auto left_idx: *(itr.second)) {
-//                     auto& left_record = left[left_idx];
+//                     auto& left_record = left.second[left_idx];
 //                     std::vector<value_t> new_record; // row containing coresponding column values
 //                     for (auto [col_idx, _]: output_attrs) {
 //                         if (col_idx < left_record.size()) {
@@ -414,7 +414,7 @@
 //                         } else {
 //                             new_record.emplace_back(right_record[col_idx - left_record.size()]);
 //                         }
-//                         results.emplace_back(new_record);
+//                         results.second.emplace_back(new_record);
 //                     }
 //                     // remember to also fill the origin tables
 //                     // possibly outside this for loop
@@ -423,12 +423,14 @@
 //             // right table done
 
 //             // i am going to hope for this one
-//             std::vector<const ColumnarTable *> temp(output_attrs.size(), NULL);
+// 			// fill reference tables
+//             // std::vector<const ColumnarTable *> temp(output_attrs.size(), NULL);
+// 			auto& left_record = left.second[0]; // hoping left_record is fixed
 //             for (auto [col_idx, _]: output_attrs) {
 //                 if (col_idx < left_record.size()) {
-//                     temp[col_idx] = temp[col_idx] // left.first[col_idx]
+//                     results.first[col_idx] = left.first[col_idx];
 //                 } else {
-//                     temp[col_idx] = temp[col_idx] // right.first[col_idx - left.second[0].size()];
+//                     results.first[col_idx] = right.first[col_idx - left_record.size()];
 //                 }
 //             }
             
@@ -438,72 +440,74 @@
 //     // ===  modified func end  ===
 
 
-//     // === funcs start ===
-//     template <class T>
-//     auto run() {
-//         namespace views = ranges::views;
-//         MyHash<T, std::vector<size_t>> hash_table;
+//     // // === funcs start ===
+//     // template <class T>
+//     // auto run() {
+//     //     namespace views = ranges::views;
+//     //     MyHash<T, std::vector<size_t>> hash_table;
 
-//         // ---> build left <---
-//         if (build_left) {
-//             // left table 
-//             // ???
-//             // takes all values in specified(?) column of left table and stores them in the hash table
-//             // seems to store them as: (key: variant type (record[left_col]), value: auto created idx)
-//             for (auto&& [idx, record]: left | views::enumerate) { // creates easy auto indexing
-//                 // function for variants:
-//                 std::visit(
-//                     [&hash_table, idx = idx](const auto& key) { // NOTE: are keys only int32? if so, it gets much easier
-//                         using Tk = std::decay_t<decltype(key)>;
-//                         if constexpr (std::is_same_v<Tk, T>) {
-//                             if (auto itr = hash_table.find(key); itr ==  hash_table.end()) { // get the key's value from hash table, and check if it does not exist in one statement
-//                                 hash_table.emplace(key, std::vector<size_t>(1, idx));        // if it does not exist, insert it (on a vector)
-//                             } else {
-//                                 itr.second->push_back(idx);                                  // if it exists, update the vector with a second value
-//                             }
-//                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {       // if key does not match any known type, check for null
-//                             throw std::runtime_error("wrong type of field");
-//                         }
-//                     },
-//                 record[left_col]);
-//             }
+//     //     // ---> build left <---
+//     //     if (build_left) {
+//     //         // left table 
+//     //         // ???
+//     //         // takes all values in specified(?) column of left table and stores them in the hash table
+//     //         // seems to store them as: (key: variant type (record[left_col]), value: auto created idx)
+//     //         for (auto&& [idx, record]: left | views::enumerate) { // creates easy auto indexing
+//     //             // function for variants:
+//     //             std::visit(
+//     //                 [&hash_table, idx = idx](const auto& key) { // NOTE: are keys only int32? if so, it gets much easier
+//     //                     using Tk = std::decay_t<decltype(key)>;
+//     //                     if constexpr (std::is_same_v<Tk, T>) {
+//     //                         if (auto itr = hash_table.find(key); itr ==  hash_table.end()) { // get the key's value from hash table, and check if it does not exist in one statement
+//     //                             hash_table.emplace(key, std::vector<size_t>(1, idx));        // if it does not exist, insert it (on a vector)
+//     //                         } else {
+//     //                             itr.second->push_back(idx);                                  // if it exists, update the vector with a second value
+//     //                         }
+//     //                     } else if constexpr (not std::is_same_v<Tk, std::monostate>) {       // if key does not match any known type, check for null
+//     //                         throw std::runtime_error("wrong type of field");
+//     //                     }
+//     //                 },
+//     //             record[left_col]);
+//     //         }
 
-//             // right table
-//             // iterates all rows
-//             // checks specified column
-//             for (auto& right_record: right) {
-//                 // (variant)visitor for specified colum in current row
-//                 std::visit(
-//                     [&](const auto& key) {
-//                         using Tk = std::decay_t<decltype(key)>;
-//                         if constexpr (std::is_same_v<Tk, T>) { // if valid value
-//                             // find key in hash table, or skip if it does not exist
-//                             if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-//                                 // if right table's curr key exists in hash table
-//                                 // for each of left table's ids stored in the coresponding hash table vector
-//                                 for (auto left_idx: *(itr.second)) { 
-//                                     auto& left_record = left[left_idx]; // retrieve the record (row) from left table once again
-//                                     std::vector<Data> new_record; // create the new record (row) to be stored (data is the column for the specific row)
-//                                     new_record.reserve(output_attrs.size());
-//                                     for (auto [col_idx, _]: output_attrs) {  // for each column that will be in the row
-//                                         if (col_idx < left_record.size()) {  // prioritize left table first? 
-//                                             new_record.emplace_back(left_record[col_idx]); // insert in newly created row, the column in the current row from left table
-//                                         } else {
-//                                             new_record.emplace_back(right_record[col_idx - left_record.size()]);
-//                                         }
-//                                     }
-//                                     results.emplace_back(std::move(new_record));
-//                                 }
-//                             }
-//                         } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-//                             throw std::runtime_error("wrong type of field");
-//                         }
-//                     },
-//                 right_record[right_col])
-//             }
+//     //         // right table
+//     //         // iterates all rows
+//     //         // checks specified column
+//     //         for (auto& right_record: right) {
+//     //             // (variant)visitor for specified colum in current row
+//     //             std::visit(
+//     //                 [&](const auto& key) {
+//     //                     using Tk = std::decay_t<decltype(key)>;
+//     //                     if constexpr (std::is_same_v<Tk, T>) { // if valid value
+//     //                         // find key in hash table, or skip if it does not exist
+//     //                         if (auto itr = hash_table.find(key); itr != hash_table.end()) {
+//     //                             // if right table's curr key exists in hash table
+//     //                             // for each of left table's ids stored in the coresponding hash table vector
+//     //                             for (auto left_idx: *(itr.second)) { 
+//     //                                 auto& left_record = left[left_idx]; // retrieve the record (row) from left table once again
+//     //                                 std::vector<Data> new_record; // create the new record (row) to be stored (data is the column for the specific row)
+//     //                                 new_record.reserve(output_attrs.size());
+//     //                                 for (auto [col_idx, _]: output_attrs) {  // for each column that will be in the row
+//     //                                     if (col_idx < left_record.size()) {  // prioritize left table first? 
+//     //                                         new_record.emplace_back(left_record[col_idx]); // insert in newly created row, the column in the current row from left table
+//     //                                     } else {
+//     //                                         new_record.emplace_back(right_record[col_idx - left_record.size()]);
+//     //                                     }
+//     //                                 }
+//     //                                 results.emplace_back(std::move(new_record));
+//     //                             }
+//     //                         }
+//     //                     } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
+//     //                         throw std::runtime_error("wrong type of field");
+//     //                     }
+//     //                 },
+//     //             right_record[right_col])
+//     //         }
 
-//         } // end build_left check
+//     //     } // end build_left check
 
 
-//     }
+//     // }
+// };
+
 // };

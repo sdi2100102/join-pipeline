@@ -29,8 +29,11 @@ struct ColumnarIndex {
 	size_t num_rows{ 0 };
 	std::vector<IndexColumn> columns;
 	ColumnarTable to_columnar() const;
-	static ColumnarIndex from_columnar(const ColumnarTable& table);
-
+	static ColumnarIndex from_columnar(const ColumnarTable& table, size_t table_idx);
+	static ColumnarIndex from_columnar(const ColumnarTable& table) {
+		return from_columnar(table, 0);
+	}
+	static std::string materialize_varchar(const std::vector<ColumnarTable>& inputs, value_t ref);
 };
 
 void emplace_ref_vector(ColumnarIndex& index, const std::vector<value_t>& ref_vector, size_t col_idx); // TODO: remove

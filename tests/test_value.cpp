@@ -18,7 +18,7 @@ TEST_CASE("Test value_t for varchar", "[value]") {
 }
 
 TEST_CASE("Test value_t for varchar (max values)", "[value]") {
-	value_fields_t fields = {255, 255, 4294967295, 35767};
+	value_fields_t fields = {255, 255, 4294967295, 32767};
 	value_t v = make_varchar(fields);
 	value_fields_t resolved_fields = resolve_varchar(v);
 	REQUIRE(fields==resolved_fields);

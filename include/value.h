@@ -6,7 +6,7 @@
 	bits 57..64 : table_idx (8)
 	bits 49..56 : column_idx (8)
 	bits 17..48 : page_idx (32)
-	bits 1..16  : offset_idx (16)
+	bits 1..16  : offset_idx (15)
 	bit 0       : is_string (1)
 */
 
@@ -41,7 +41,7 @@ static inline value_fields_t resolve_varchar(value_t v) {
 	fields.table_idx = (uint8_t)((v >> 56) & 0xFF);
 	fields.column_idx = (uint8_t)((v >> 48) & 0xFF);
 	fields.page_idx = (uint32_t)((v >> 16) & 0xFFFFFFFF);
-	fields.offset_idx = (uint16_t)((v >> 1) & 0xFFFF);
+	fields.offset_idx = (uint16_t)((v >> 1) & 0x7FFF);
 	return fields;
 }
 

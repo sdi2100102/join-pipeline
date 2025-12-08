@@ -410,17 +410,19 @@ namespace MyRowJoin {
                         // std::cout << "emplaced" << std::endl;
                     }
                     results.second.emplace_back(new_record);
+                    // === debug pring begin ===
                     // std::cout << "result row: " ;
-                    //     for (size_t i = 0; i < output_attrs.size(); i++) {
-                    //         value_t val = new_record[i];
-                    //         if (is_varchar(val)) {
-                    //             std::cout << "string, ";
-                    //         }
-                    //         else {
-                    //             std::cout << resolve_int32(val) << ", ";
-                    //         }
+                    // for (size_t i = 0; i < output_attrs.size(); i++) {
+                    //     value_t val = new_record[i];
+                    //     if (is_varchar(val)) {
+                    //         std::cout << "string, ";
                     //     }
-                    //     std::cout << std::endl;
+                    //     else {
+                    //         std::cout << resolve_int32(val) << ", ";
+                    //     }
+                    // }
+                    // std::cout << std::endl;
+                    // === debug pring end ===
                     // remember to also fill the origin tables
                     // possibly outside this for loop
                 }
@@ -448,6 +450,57 @@ namespace MyRowJoin {
             // std::cout << "ref columns filled" << std::endl;
             
         } // end build_left
+        else { // build_right (same as build left, but reverse the pointers) (TODO: change this later to only one copy of the same code)
+            for (auto&& [idx, record]: right.second | views::enumerate) {
+                value_t val = record[right_col];
+                if (is_varchar(val)) {
+                    std::cout << "MAJOR ERROR: assumption of int32_t keys was false" << std::endl;
+                }
+                int32_t key = resolve_int32(val);
+                auto itr = hash_table.find(key);
+                if (itr == hash_table.end()) {
+                    hash_table.emplace(key, std::vector<size_t>(1, idx));
+                } else {
+                    itr.second->push_back(idx);
+                }
+            }
+
+            for (auto& left_record: left.second) {
+                value_t val = left_record[left_col];
+                if (is_varchar(val)) {
+                    std::cout << "MAJOR ERROR2: assumption of int32_t keys was false" << std::endl;
+                }
+                int32_t key = resolve_int32(val);
+                
+                auto itr = hash_table.find(key);
+                if (itr == hash_table.end()) {
+                    continue;
+                }
+                
+                for (auto right_idx: *(itr.second)) {
+                    auto& right_record = right.second[right_idx];
+                    std::vector<value_t> new_record;
+                    for (auto [col_idx, _]: output_attrs) {
+                        if (col_idx < right_record.size()) {
+                            new_record.emplace_back(left_record[col_idx]);
+                        } else {
+                            new_record.emplace_back(right_record[col_idx - left_record.size()]);
+                        }
+                    }
+                    results.second.emplace_back(new_record);
+                }
+            }
+
+            results.first = std::vector<const ColumnarTable*>(output_attrs.size(), NULL); // ref impl initializes inside the join algo, so i copy
+			auto& left_record = left.second[0]; // hoping left_record is fixed
+            for (auto [col_idx, _]: output_attrs) {
+                if (col_idx < left_record.size()) {
+                    results.first[col_idx] = left.first[col_idx];
+                } else {
+                    results.first[col_idx] = right.first[col_idx - left_record.size()];
+                }
+            }
+        }
     }
 
 

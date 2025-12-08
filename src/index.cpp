@@ -9,6 +9,7 @@
 #include <iostream>
 #include <sstream>
 #include <variant>
+#include <limits>
 #include "value.h"
 
 #define DEBUG false
@@ -124,10 +125,15 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 				case DataType::VARCHAR: {
 					auto num_rows = *reinterpret_cast<uint16_t*>(page);
 					if (num_rows == 0xffff) {
-						throw std::runtime_error("Unsupported large string head");
+
+						if (row_idx >= table.num_rows)
+							throw std::runtime_error("row_idx");
+						/* One value (with offset_idx==max) appended to index for large strings. */
+						value_fields_t fields = { (uint8_t)table_idx,(uint8_t)col_idx,(uint32_t)page_idx,(uint16_t)(max_offset_idx) };
+						ref_vector[row_idx++] = make_varchar(fields);
 					}
 					else if (num_rows == 0xfffe) {
-						throw std::runtime_error("Unsupported large string extension");
+						break; // No index value created for large string extension page
 					}
 					else {
 						auto  num_non_null = *reinterpret_cast<uint16_t*>(page + 2);
@@ -203,13 +209,29 @@ std::string ColumnarIndex::materialize_varchar(const std::vector<ColumnarTable>&
 	std::string value;
 
 	auto num_rows = *reinterpret_cast<uint16_t*>(page);
-	if (num_rows == 0xffff) {
-		throw std::runtime_error("Unsupported large string head");
-	}
-	else if (num_rows == 0xfffe) {
-		throw std::runtime_error("Unsupported large string extension");
+	if (offset_idx == max_offset_idx) {
+
+		if (num_rows != 0xffff)
+			throw std::runtime_error("Index value for long string doesn't match page head");
+
+		auto page_idx = fields.page_idx;
+		while (1) {
+			auto num_chars = *reinterpret_cast<uint16_t*>(page + 2);
+			auto* data_begin = reinterpret_cast<char*>(page + 4);
+			value.insert(value.end(), data_begin, data_begin + num_chars);
+			if (++page_idx >= column.pages.size())
+				return value;
+			page = column.pages[page_idx]->data;
+			auto page_type = *reinterpret_cast<uint16_t*>(page);
+			if (page_type != 0xfffe)
+				break;
+		}
 	}
 	else {
+
+		if (num_rows == 0xffff || num_rows == 0xfffe)
+			throw std::runtime_error("Large string page head in variable-length varchar page");
+
 		auto  num_non_null = *reinterpret_cast<uint16_t*>(page + 2);
 
 		if (offset_idx >= num_non_null)

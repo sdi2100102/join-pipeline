@@ -132,7 +132,8 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 		// Extract values from table
 		std::vector<std::optional<std::variant<int32_t, std::string>>> table_values(table.num_rows);
 		size_t table_row_idx = 0;
-		for (auto* page_ptr : table_column.pages) {
+		for (size_t page_iter = 0; page_iter < table_column.pages.size(); ++page_iter) {
+			auto* page_ptr = table_column.pages[page_iter];
 			auto* page = page_ptr->data;
 			auto num_rows = *reinterpret_cast<const uint16_t*>(page);
 			
@@ -151,23 +152,53 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 				break;
 			}
 			case DataType::VARCHAR: {
-				if (num_rows == 0xffff || num_rows == 0xfffe) {
-					throw std::runtime_error("Long strings not supported in tables_match");
-				}
-				auto num_non_null = *reinterpret_cast<const uint16_t*>(page + 2);
-				auto* offset_begin = reinterpret_cast<const uint16_t*>(page + 4);
-				auto* data_begin = reinterpret_cast<const char*>(page + 4 + num_non_null * 2);
-				auto* string_begin = data_begin;
-				auto* bitmap = reinterpret_cast<const uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
-				uint16_t data_idx = 0;
-				for (uint16_t i = 0; i < num_rows; ++i) {
-					if (idx_get_bitmap(bitmap, i)) {
-						auto offset = offset_begin[data_idx++];
-						std::string value{string_begin, data_begin + offset};
-						string_begin = data_begin + offset;
-						table_values[table_row_idx++] = value;
-					} else {
-						++table_row_idx;
+				if (num_rows == 0xffff) {
+					// Long string header page
+					auto num_chars = *reinterpret_cast<const uint16_t*>(page + 2);
+					auto* data_begin = reinterpret_cast<const char*>(page + 4);
+					std::string value{data_begin, data_begin + num_chars};
+					
+					// Collect continuation pages
+					size_t next_page_idx = page_iter + 1;
+					while (next_page_idx < table_column.pages.size()) {
+						auto* next_page = table_column.pages[next_page_idx]->data;
+						auto next_num_rows = *reinterpret_cast<const uint16_t*>(next_page);
+						
+						if (next_num_rows != 0xfffe) {
+							break; // Not a continuation page
+						}
+						
+						auto next_num_chars = *reinterpret_cast<const uint16_t*>(next_page + 2);
+						auto* next_data_begin = reinterpret_cast<const char*>(next_page + 4);
+						value.insert(value.end(), next_data_begin, next_data_begin + next_num_chars);
+						
+						page_iter = next_page_idx;
+						next_page_idx++;
+					}
+					
+					if (table_row_idx >= table.num_rows) {
+						throw std::runtime_error("table_row_idx out of bounds");
+					}
+					table_values[table_row_idx++] = value;
+				} else if (num_rows == 0xfffe) {
+					// Continuation page without header - skip it
+					continue;
+				} else {
+					auto num_non_null = *reinterpret_cast<const uint16_t*>(page + 2);
+					auto* offset_begin = reinterpret_cast<const uint16_t*>(page + 4);
+					auto* data_begin = reinterpret_cast<const char*>(page + 4 + num_non_null * 2);
+					auto* string_begin = data_begin;
+					auto* bitmap = reinterpret_cast<const uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+					uint16_t data_idx = 0;
+					for (uint16_t i = 0; i < num_rows; ++i) {
+						if (idx_get_bitmap(bitmap, i)) {
+							auto offset = offset_begin[data_idx++];
+							std::string value{string_begin, data_begin + offset};
+							string_begin = data_begin + offset;
+							table_values[table_row_idx++] = value;
+						} else {
+							++table_row_idx;
+						}
 					}
 				}
 				break;
@@ -297,6 +328,42 @@ TEST_CASE("Test conversion from columnar (varchar)") {
 
 TEST_CASE("Test conversion from columnar (max string length)") {
 	const std::string csv_path = "tests/test_set_max_string.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+
+	if (DEBUG) {
+		std::cout << "Dump Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+	}
+	
+	REQUIRE(tables_match(table, index, inputs));
+}
+
+TEST_CASE("Test conversion from columnar (long strings)") {
+	const std::string csv_path = "tests/test_set_long_strings.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+
+	if (DEBUG) {
+		std::cout << "Dump Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+	}
+	
+	REQUIRE(tables_match(table, index, inputs));
+}
+
+TEST_CASE("Test conversion from columnar (multi page long strings)") {
+	const std::string csv_path = "tests/test_set_multi_page_long_strings.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));

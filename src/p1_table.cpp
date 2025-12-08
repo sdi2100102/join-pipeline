@@ -1,7 +1,6 @@
 #include "part_1/p1_table.h"
 #include "table.h"
 
-
 bool get_bitmap(const uint8_t *bitmap, uint16_t idx);
 
 namespace MyRowTable {
@@ -146,9 +145,11 @@ std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::
 		return empty;
 	}
 
-	const ColumnarTable *col_table = row_table.first[column_idx];
-	auto &column = col_table->columns[column_idx];
+	const ColumnarTable *col_table = row_table.first[j]; // j is the column for our row-table
+	auto &column = col_table->columns[column_idx]; // column_idx is for the ref (original) columnar table
 	// TODO: check types?
+
+	// std::cout << "materializing string from table: " << col_table << ", for row, column: " << i << ", " << j << std::endl;
 
 	// TODO: Handle case of multiple pages per string // done? further testing (works for 2 pages) (works for 3 pages as well)
 	// docs say 8192 - 7 = 8185
@@ -207,7 +208,7 @@ value_t valt_empty = make_varchar(0, 0, 0, 0);
 std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> my_from_columnar(const ColumnarTable &table)
 {
 	namespace views = ranges::views;
-	std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> results(std::vector<const ColumnarTable*>(table.num_rows, &table),std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(table.columns.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
+	std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> results(std::vector<const ColumnarTable*>(table.columns.size(), &table),std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(table.columns.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
 	std::vector<DataType> types(table.columns.size());
 
 	for (size_t column_idx = 0; column_idx < table.columns.size(); ++column_idx)

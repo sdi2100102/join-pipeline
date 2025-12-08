@@ -42,6 +42,9 @@
 #include <unistd.h>
 #endif
 
+#include "part_1/p1_join.h"
+#include "part_1/p1_table.h"
+
 namespace TestingEnv {
 
 using ExecuteResult = std::vector<std::vector<Data>>;
@@ -265,26 +268,6 @@ ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
 
 
 
-TEST_CASE("dummy test", "[dummy]")
-{
-	uint8_t column_idx = 4;
-	uint32_t page_idx = 3;
-	uint16_t page_offset = 23;
-	uint16_t string_size = 123;
-	value_t v = make_varchar(column_idx, page_idx, page_offset, string_size);
-	column_idx = 0;
-	page_idx = 0;
-	page_offset = 0;
-	string_size = 0;
-	resolve_varchar(v, column_idx, page_idx, page_offset, string_size);
-	REQUIRE(column_idx == 4);
-	REQUIRE(page_idx == 3);
-	REQUIRE(page_offset == 23);
-	REQUIRE(string_size == 123);
-	REQUIRE(is_varchar(v));
-}
-
-
 TEST_CASE("reference implementation join", "[ref_join]") {
 	std::cout << "sanity check: left join using reference impl" << std::endl;
 	std::cout << "printing rows as: expected value / result value" << std::endl;
@@ -344,15 +327,93 @@ TEST_CASE("reference implementation join", "[ref_join]") {
 				std::cout << expected << " / ";
 				int32_t value = std::get<int32_t>(results[i][j]);
 				std::cout << value << " | ";
+
+                REQUIRE(value == expected);
 			}
 			else {
 				std::string expected = std::get<std::string>(row_table_res.table()[i][j]);
 				std::cout << expected << " / ";
 				std::string value = std::get<std::string>(results[i][j]);
 				std::cout << value << " | ";
+
+                REQUIRE(value == expected);
 			}
 		}
 		std::cout << std::endl;
 	}
 	
+}
+
+TEST_CASE("row-store value_t frist join", "[row_join]") {
+    std::cout << std::endl << std::endl;
+    // left table
+	const std::string csv_path_t1 = "tests/test_join_t1.csv";
+	std::vector<struct Attribute> attributes_t1;
+	attributes_t1.push_back({DataType::INT32, "col1"});
+	attributes_t1.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
+	MyRowTable::RowTable row_table_t1 = MyRowTable::my_from_columnar(column_table_t1);
+
+    // right table
+	const std::string csv_path_t2 = "tests/test_join_t2.csv";
+	std::vector<struct Attribute> attributes_t2;
+	attributes_t2.push_back({DataType::INT32, "col1"});
+	attributes_t2.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
+	MyRowTable::RowTable row_table_t2 = MyRowTable::my_from_columnar(column_table_t2);
+
+    // expected result table
+	const std::string csv_path_res = "tests/test_join_res.csv";
+	std::vector<struct Attribute> attributes_res;
+	attributes_res.push_back({DataType::INT32, "col1"});
+	attributes_res.push_back({DataType::VARCHAR, "col2"});
+	attributes_res.push_back({DataType::INT32, "col3"});
+	attributes_res.push_back({DataType::VARCHAR, "col4"});
+	ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
+	MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(column_table_res);
+
+    // initialize results output_attrs vector
+	std::vector<std::tuple<size_t, DataType>>output_attrs;
+	output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
+	output_attrs.push_back({std::tuple<size_t, DataType>(1, DataType::VARCHAR)});
+	output_attrs.push_back({std::tuple<size_t, DataType>(2, DataType::INT32)});
+	output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
+
+	// initialize resutls row_table
+	MyRowTable::RowTable results; // i might have to actually initialize this here
+
+    // fill and execute with custom
+    MyRowJoin::JoinAlgorithm join_struct {.build_left = true,
+        .left                                = row_table_t1,
+        .right                               = row_table_t2,
+        .results                             = results,
+        .left_col                            = 0,
+        .right_col                           = 0,
+        .output_attrs                        = output_attrs};
+    
+    // join_struct.my_run<int32_t>();
+    join_struct.my_run();
+
+
+    for (size_t i = 0; i < 3; i++) {
+        for (size_t j = 0; j < 4; j++) {
+            if (j == 0 || j == 2) {
+                int32_t expected;
+                MyRowTable::materialize_int32(row_table_res, i, j, expected);
+                std::cout << expected << " / ";
+
+                int32_t value;
+                MyRowTable::materialize_int32(results, i, j, value);
+                std::cout << value << " | ";
+            }
+            else {
+                std::string expected = MyRowTable::materialize_string(row_table_res, i, j);
+                std::cout << expected << " / ";
+
+                std::string value = MyRowTable::materialize_string(results, i, j);
+                std::cout << value << " | ";
+            }
+        }
+        std::cout << std::endl;
+    }
 }

@@ -290,6 +290,106 @@ TEST_CASE("Test columnar table with null strings", "[strings]")
 	std::cout << "test 7 done" <<std::endl;
 }
 
+TEST_CASE("Test to columnar (int32 only)", "[to_columnar]") {
+	const std::string csv_path = "tests/test_to_col.csv";
+
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+	MyRowTable::RowTable my_row_table;
+	my_row_table = MyRowTable::my_from_columnar(column_table);
+
+	ColumnarTable column_table_res = MyRowTable::my_to_columnar(my_row_table);
+
+	
+	MyRowTable::RowTable my_row_res;
+	my_row_res = MyRowTable::my_from_columnar(column_table_res);
+
+	// std::cout << "rows: " << my_row_res.second.size() << std::endl;
+	// std::cout << "columns: " << my_row_res.second[0].size() << std::endl;
+	// TODO: there is a size bug here, fix it! (rows get the size of columns)
+	for (size_t i = 0; i < my_row_res.second.size(); i++)
+	{
+		for (size_t j = 0; j < my_row_res.second[0].size(); j++)
+		{
+			int32_t value = resolve_int32(my_row_table.second[i][j]);
+			// std::cout << value << " / ";
+			int32_t my_value = resolve_int32(my_row_res.second[i][j]);
+			// std::cout << my_value << " | ";
+			REQUIRE(my_value == value);
+		}
+		// std::cout << std::endl;
+	}
+
+	std::cout << "test 8 (to columnar) done" << std::endl;
+}
+
+TEST_CASE("Test to columnar (both ints and strins)", "[to_columnar]") {
+	const std::string csv_path = "tests/test_to_col_w_str.csv";
+
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+	MyRowTable::RowTable my_row_table;
+	my_row_table = MyRowTable::my_from_columnar(column_table);
+
+	ColumnarTable column_table_res = MyRowTable::my_to_columnar(my_row_table);
+
+	
+	MyRowTable::RowTable my_row_res;
+	my_row_res = MyRowTable::my_from_columnar(column_table_res);
+
+	// std::cout << "rows: " << my_row_res.second.size() << std::endl;
+	// std::cout << "columns: " << my_row_res.second[0].size() << std::endl;
+	// TODO: there is a size bug here, fix it! (rows get the size of columns)
+	for (size_t i = 0; i < my_row_res.second.size(); i++)
+	{
+		for (size_t j = 0; j < my_row_res.second[0].size(); j++)
+		{
+			if (attributes[j].type == DataType::INT32)
+			{
+				bool flag = false;
+				int check = 0;
+				int32_t value;
+				if (!MyRowTable::materialize_int32(my_row_table, i, j, value)) {
+					flag = true;
+					check++;
+					// std::cout << "null int / ";
+				}
+				// else {
+				// 	std::cout << value << " / ";
+				// }
+				int32_t my_value;
+				if (!MyRowTable::materialize_int32(my_row_res, i, j, my_value)) {
+					flag = true;
+					check++;
+					// std::cout << "null int | ";
+				}
+				// else {
+				// 	std::cout << my_value << " | ";
+				// }
+				if (flag) {
+					REQUIRE(check == 2);
+				}
+				else {
+					REQUIRE(my_value == value);
+				}
+			} else {
+				std::string value = MyRowTable::materialize_string(my_row_table, i, j);
+				// std::cout << value << " / ";
+				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
+				// std::cout << my_value << " | ";
+				REQUIRE(my_value == value);
+			}
+		}
+		// std::cout << std::endl;
+	}
+
+	std::cout << "test 9 (to columnar + strings) done" << std::endl;
+}
+
 TEST_CASE("Test columnar table with production csv", "[complete csv]")
 {
 	const std::string csv_path = "imdb/title.csv";
@@ -388,5 +488,5 @@ TEST_CASE("Test columnar table with production csv", "[complete csv]")
 		}
 	}
 
-	std::cout << "test 8 done" <<std::endl;
+	std::cout << "test 10 (stress test) done" <<std::endl;
 }

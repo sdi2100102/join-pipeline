@@ -405,6 +405,7 @@ TEST_CASE("row-store value_t frist join", "[row_join]") {
                 int32_t value;
                 MyRowTable::materialize_int32(results, i, j, value);
                 std::cout << value << " | ";
+                REQUIRE(value == expected);
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res, i, j);
@@ -412,6 +413,7 @@ TEST_CASE("row-store value_t frist join", "[row_join]") {
 
                 std::string value = MyRowTable::materialize_string(results, i, j);
                 std::cout << value << " | ";
+                REQUIRE(value == expected);
             }
         }
         std::cout << std::endl;
@@ -479,6 +481,7 @@ TEST_CASE("row-store value_t right join", "[row_join]") {
                 int32_t value;
                 MyRowTable::materialize_int32(results, i, j, value);
                 std::cout << value << " | ";
+                REQUIRE(value == expected);
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res, i, j);
@@ -486,6 +489,7 @@ TEST_CASE("row-store value_t right join", "[row_join]") {
 
                 std::string value = MyRowTable::materialize_string(results, i, j);
                 std::cout << value << " | ";
+                REQUIRE(value == expected);
             }
         }
         std::cout << std::endl;

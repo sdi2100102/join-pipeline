@@ -294,3 +294,21 @@ TEST_CASE("Test conversion from columnar (varchar)") {
 	
 	REQUIRE(tables_match(table, index, inputs));
 }
+
+TEST_CASE("Test conversion from columnar (max string length)") {
+	const std::string csv_path = "tests/test_set_max_string.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+
+	if (DEBUG) {
+		std::cout << "Dump Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+	}
+	
+	REQUIRE(tables_match(table, index, inputs));
+}

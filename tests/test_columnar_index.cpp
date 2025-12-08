@@ -260,7 +260,7 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 }
 
 TEST_CASE("Test conversion from columnar (int32)") {
-	const std::string csv_path = "tests/test_set_int.csv";
+	const std::string csv_path = "tests/test_sets/int.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
@@ -309,7 +309,7 @@ TEST_CASE("Test reference emplacement") { // TODO: remove
 }
 
 TEST_CASE("Test conversion from columnar (varchar)") {
-	const std::string csv_path = "tests/test_set_varchar.csv";
+	const std::string csv_path = "tests/test_sets/varchar.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
@@ -327,7 +327,7 @@ TEST_CASE("Test conversion from columnar (varchar)") {
 }
 
 TEST_CASE("Test conversion from columnar (max string length)") {
-	const std::string csv_path = "tests/test_set_max_string.csv";
+	const std::string csv_path = "tests/test_sets/max_string.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
@@ -345,7 +345,7 @@ TEST_CASE("Test conversion from columnar (max string length)") {
 }
 
 TEST_CASE("Test conversion from columnar (long strings)") {
-	const std::string csv_path = "tests/test_set_long_strings.csv";
+	const std::string csv_path = "tests/test_sets/long_strings.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
@@ -363,7 +363,7 @@ TEST_CASE("Test conversion from columnar (long strings)") {
 }
 
 TEST_CASE("Test conversion from columnar (multi page long strings)") {
-	const std::string csv_path = "tests/test_set_multi_page_long_strings.csv";
+	const std::string csv_path = "tests/test_sets/multi_page_long_strings.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));

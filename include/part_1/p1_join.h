@@ -5,6 +5,8 @@
 namespace MyRowJoin {
     using ExecuteResult = MyRowTable::RowTable;
 
+    ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context);
+
     // TODO: hide JoinAlgorithm struct inside the namespace,
     // and expose only functions that use it internally
     struct JoinAlgorithm {

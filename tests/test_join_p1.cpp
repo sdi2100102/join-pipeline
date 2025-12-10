@@ -582,6 +582,92 @@ TEST_CASE("ref impl plan testing", "[ref-plan]") {
 
 }
 
+TEST_CASE("value_t plan testing", "[valt-plan]") {
+    // Plan plan;
+    // plan.new_scan_node(0, {{0, DataType::INT32}});
+    // plan.new_scan_node(1, {{1, DataType::VARCHAR}, {0, DataType::INT32}});
+    // plan.new_join_node(true, 0, 1, 0, 1, {{0, DataType::INT32}, {2, DataType::INT32}, {1, DataType::VARCHAR}});
+    // using namespace std::string_literals;
+    // std::vector<std::vector<Data>> data1{
+
+    // }
+
+    std::cout << std::endl;
+
+    // left table
+	const std::string csv_path_t1 = "tests/test_join_t1.csv";
+	std::vector<struct Attribute> attributes_t1;
+	attributes_t1.push_back({DataType::INT32, "col1"});
+	attributes_t1.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
+
+    // right table
+	const std::string csv_path_t2 = "tests/test_join_t2.csv";
+	std::vector<struct Attribute> attributes_t2;
+	attributes_t2.push_back({DataType::INT32, "col1"});
+	attributes_t2.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
+
+    Plan plan;
+    plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    plan.new_join_node(true, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
+
+    plan.inputs.emplace_back(std::move(column_table_t1));
+    plan.inputs.emplace_back(std::move(column_table_t2));
+    plan.root = 2;
+
+    // auto result = TestingEnv::execute(plan, NULL);
+    auto result = MyRowJoin::execute(plan, NULL);
+
+    MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
+
+    // std::cout << row_table_res.second.size() << ", " << row_table_res.second[0].size() << std::endl;
+    for (size_t i = 0; i < row_table_res.second.size(); i++)
+	{
+		for (size_t j = 0; j < row_table_res.second[0].size(); j++)
+		{
+			if (j == 0 || j == 2)
+			{
+				bool flag = false;
+				int check = 0;
+				int32_t value;
+				if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
+					flag = true;
+					check++;
+					// std::cout << "null int / ";
+				}
+				// else {
+				// 	std::cout << value << " / ";
+				// }
+				int32_t my_value;
+				if (!MyRowTable::materialize_int32(row_table_res, i, j, my_value)) {
+					flag = true;
+					check++;
+					std::cout << "null int | ";
+				}
+				else {
+					std::cout << my_value << " | ";
+				}
+				// if (flag) {
+				// 	REQUIRE(check == 2);
+				// }
+				// else {
+				// 	REQUIRE(my_value == value);
+				// }
+			} else {
+				// std::string value = MyRowTable::materialize_string(row_table_res, i, j);
+				// std::cout << value << " / ";
+				std::string my_value = MyRowTable::materialize_string(row_table_res, i, j);
+				std::cout << my_value << " | ";
+				// REQUIRE(my_value == value);
+			}
+		}
+		std::cout << std::endl;
+	}
+
+}
+
 // // TODO: figure out the below (outer) joins
 // TEST_CASE("reference implementation uneven left join", "[ref_join]") {
 // 	std::cout << "sanity check: left join using reference impl" << std::endl;

@@ -33,6 +33,9 @@
 
 namespace MyRowJoin {
 
+    MyRowTable::RowTable execute_impl(const Plan& plan, size_t node_idx);
+
+
     void JoinAlgorithm::my_run() {
         // std::cout << "starting join algo" << std::endl;
         namespace views = ranges::views;
@@ -192,82 +195,83 @@ namespace MyRowJoin {
 
     
 
-    // using ExecuteResult = MyRowTable::RowTable;
+    using ExecuteResult = MyRowTable::RowTable;
 
-    // ExecuteResult execute_hash_join(const Plan&          plan,
-    //     const JoinNode&                                  join,
-    //     const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
-    //     auto                           left_idx    = join.left;
-    //     auto                           right_idx   = join.right;
-    //     auto&                          left_node   = plan.nodes[left_idx];
-    //     auto&                          right_node  = plan.nodes[right_idx];
-    //     auto&                          left_types  = left_node.output_attrs;
-    //     auto&                          right_types = right_node.output_attrs;
-    //     auto                           left        = execute_impl(plan, left_idx);
-    //     auto                           right       = execute_impl(plan, right_idx);
-    //     ExecuteResult results;
+    ExecuteResult execute_hash_join(const Plan&          plan,
+        const JoinNode&                                  join,
+        const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
+        auto                           left_idx    = join.left;
+        auto                           right_idx   = join.right;
+        auto&                          left_node   = plan.nodes[left_idx];
+        auto&                          right_node  = plan.nodes[right_idx];
+        auto&                          left_types  = left_node.output_attrs;
+        auto&                          right_types = right_node.output_attrs;
+        auto                           left        = execute_impl(plan, left_idx);
+        auto                           right       = execute_impl(plan, right_idx);
+        ExecuteResult results;
 
-    //     JoinAlgorithm join_algorithm{.build_left = join.build_left,
-    //         .left                                = left,
-    //         .right                               = right,
-    //         .results                             = results,
-    //         .left_col                            = join.left_attr,
-    //         .right_col                           = join.right_attr,
-    //         .output_attrs                        = output_attrs};
-    //     join_algorithm.my_run();
-    //     // if (join.build_left) {
-    //     //     switch (std::get<1>(left_types[join.left_attr])) {
-    //     //     case DataType::INT32:   join_algorithm.run<int32_t>(); break;
-    //     //     case DataType::INT64:   join_algorithm.run<int64_t>(); break;
-    //     //     case DataType::FP64:    join_algorithm.run<double>(); break;
-    //     //     case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
-    //     //     }
-    //     // } else {
-    //     //     switch (std::get<1>(right_types[join.right_attr])) {
-    //     //     case DataType::INT32:   join_algorithm.run<int32_t>(); break;
-    //     //     case DataType::INT64:   join_algorithm.run<int64_t>(); break;
-    //     //     case DataType::FP64:    join_algorithm.run<double>(); break;
-    //     //     case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
-    //     //     }
-    //     // }
+        JoinAlgorithm join_algorithm{.build_left = join.build_left,
+            .left                                = left,
+            .right                               = right,
+            .results                             = results,
+            .left_col                            = join.left_attr,
+            .right_col                           = join.right_attr,
+            .output_attrs                        = output_attrs};
+        join_algorithm.my_run();
+        // if (join.build_left) {
+        //     switch (std::get<1>(left_types[join.left_attr])) {
+        //     case DataType::INT32:   join_algorithm.run<int32_t>(); break;
+        //     case DataType::INT64:   join_algorithm.run<int64_t>(); break;
+        //     case DataType::FP64:    join_algorithm.run<double>(); break;
+        //     case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
+        //     }
+        // } else {
+        //     switch (std::get<1>(right_types[join.right_attr])) {
+        //     case DataType::INT32:   join_algorithm.run<int32_t>(); break;
+        //     case DataType::INT64:   join_algorithm.run<int64_t>(); break;
+        //     case DataType::FP64:    join_algorithm.run<double>(); break;
+        //     case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
+        //     }
+        // }
 
-    //     return results;
-    // }
-
-
-    // ExecuteResult execute_scan(const Plan&               plan,
-    //     const ScanNode&                                  scan,
-    //     const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
-    //     auto                           table_id = scan.base_table_id;
-    //     auto&                          input    = plan.inputs[table_id];
-    //     return Table::copy_scan(input, output_attrs); // implement copy scan :(
-    // }
+        return results;
+    }
 
 
-    // ExecuteResult execute_impl(const Plan& plan, size_t node_idx) {
-    // auto& node = plan.nodes[node_idx];
-    //     return std::visit(
-    //         [&](const auto& value) {
-    //             using T = std::decay_t<decltype(value)>;
-    //             if constexpr (std::is_same_v<T, JoinNode>) {
-    //                 return execute_hash_join(plan, value, node.output_attrs);
-    //             } else {
-    //                 return execute_scan(plan, value, node.output_attrs);
-    //             }
-    //         },
-    //     node.data);
-    // }
+    ExecuteResult execute_scan(const Plan&               plan,
+        const ScanNode&                                  scan,
+        const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
+        auto                           table_id = scan.base_table_id;
+        auto&                          input    = plan.inputs[table_id];
+        // return Table::copy_scan(input, output_attrs); // implement copy scan :(
+        return MyRowTable::my_copy_scan(input, output_attrs);
+    }
 
 
-    // // execute func
-    // ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
-    //     namespace views = ranges::views;
-    //     auto ret        = execute_impl(plan, plan.root);
-    //     auto ret_types  = plan.nodes[plan.root].output_attrs
-    //                 | views::transform([](const auto& v) { return std::get<1>(v); })
-    //                 | ranges::to<std::vector<DataType>>();
-    //     // Table table{std::move(ret), std::move(ret_types)};
-    //     // return table.to_columnar();
-    //     return MyRowTable::my_to_columnar(ret); // TODO: check if this is valid without the ret_types
-    // }
+    ExecuteResult execute_impl(const Plan& plan, size_t node_idx) {
+    auto& node = plan.nodes[node_idx];
+        return std::visit(
+            [&](const auto& value) {
+                using T = std::decay_t<decltype(value)>;
+                if constexpr (std::is_same_v<T, JoinNode>) {
+                    return execute_hash_join(plan, value, node.output_attrs);
+                } else {
+                    return execute_scan(plan, value, node.output_attrs);
+                }
+            },
+        node.data);
+    }
+
+
+    // execute func
+    ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
+        namespace views = ranges::views;
+        auto ret        = execute_impl(plan, plan.root);
+        auto ret_types  = plan.nodes[plan.root].output_attrs
+                    | views::transform([](const auto& v) { return std::get<1>(v); })
+                    | ranges::to<std::vector<DataType>>();
+        // Table table{std::move(ret), std::move(ret_types)};
+        // return table.to_columnar();
+        return MyRowTable::my_to_columnar(ret); // TODO: check if this is valid without the ret_types
+    }
 };

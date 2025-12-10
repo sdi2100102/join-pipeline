@@ -290,6 +290,64 @@ TEST_CASE("Test columnar table with null strings", "[strings]")
 	std::cout << "test 7 done" <<std::endl;
 }
 
+TEST_CASE("Test copy scan function", "[copy_scan]") {
+	const std::string csv_path = "tests/test_set_columnar_strings.csv";
+
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+
+	MyRowTable::RowTable my_row_table;
+	std::vector<std::tuple<size_t, DataType>> output_attrs;
+	output_attrs.push_back({0, DataType::INT32});
+	output_attrs.push_back({1, DataType::VARCHAR});
+	my_row_table = MyRowTable::my_copy_scan(column_table, output_attrs);
+
+	auto row_table = Table::from_columnar(column_table);
+
+	for (size_t i = 0; i < row_table.table().size(); i++)
+	{
+		for (size_t j = 0; j < row_table.table()[i].size(); j++)
+		{
+			if (j != 1)
+			{
+				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
+
+				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
+
+				REQUIRE(my_value == value);
+			}
+			else
+			{
+				std::string val;
+				std::visit(
+					[&](const auto &value)
+					{
+						using T = std::decay_t<decltype(value)>;
+						if constexpr (std::is_same_v<T, std::string>)
+						{
+							return val.append(std::get<std::string>(row_table.table()[i][j]));
+						}
+						else
+						{
+							return val;
+						}
+					},
+				row_table.table()[i][j]);
+
+				std::string value = val;
+
+				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
+
+				REQUIRE(my_value == value);
+			}
+		}
+	}
+
+	std::cout << "test 7.5 done (copy scan)" <<std::endl;
+}
+
 TEST_CASE("Test to columnar (int32 only)", "[to_columnar]") {
 	const std::string csv_path = "tests/test_to_col.csv";
 

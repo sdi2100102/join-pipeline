@@ -245,6 +245,36 @@ RowTable my_from_columnar(const ColumnarTable &table)
 	return results;
 }
 
+RowTable my_copy_scan(const ColumnarTable &table, const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
+	namespace views = ranges::views;
+	std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> results(std::vector<const ColumnarTable*>(output_attrs.size(), &table),std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(output_attrs.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
+	std::vector<DataType> types(table.columns.size());
+	
+	for (size_t column_idx = 0; column_idx < output_attrs.size(); ++column_idx) {
+		size_t in_col_idx = std::get<0>(output_attrs[column_idx]);
+		auto& column = table.columns[in_col_idx];
+		types[in_col_idx] = column.type;
+		size_t row_idx = 0;
+		size_t page_idx = 0;
+		for (auto *page : column.pages | views::transform([](auto *page)
+														  { return page->data; })) {
+			switch(column.type) {
+			case DataType::INT32 : {
+				handle_int(table, page, row_idx, column_idx, results.second);
+				break;
+			}
+			case DataType::VARCHAR: {
+				handle_varchar(table, page, page_idx, row_idx, column_idx, results.second);
+				break;
+			}
+			}
+			page_idx++;
+		}
+	}
+
+	return results;
+}
+
 std::string materialize_string_internal(RowTable &row_table, size_t j, value_t val) {
 	uint8_t column_idx;
 	uint32_t page_idx;

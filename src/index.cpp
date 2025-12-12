@@ -90,7 +90,6 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 	namespace views = ranges::views;
 	std::vector<DataType> types(table.columns.size());
 	std::vector<std::ostringstream> column_logs(table.columns.size()); // TODO: remove debug streams
-	size_t page_idx = 0; // TODO: remove
 	auto task = [&](size_t begin, size_t end) {
 		std::vector<value_t> ref_vector(table.num_rows, VALNAN);
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
@@ -323,7 +322,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 				table_bitmap.reserve(256);
 				auto save_page = [&table_column, &table_page_num_rows, &table_data, &table_bitmap]() {
 					auto* table_page = table_column.new_page()->data;
-					// std::memset(table_page, 0, PAGE_SIZE); // TODO: remove
 					*reinterpret_cast<uint16_t*>(table_page) = table_page_num_rows;
 					*reinterpret_cast<uint16_t*>(table_page + 2) = static_cast<uint16_t>(table_data.size());
 					memcpy(table_page + 4, table_data.data(), table_data.size() * 4);
@@ -371,23 +369,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 			else if (index_column.type == DataType::VARCHAR) {
 
 				Column& table_column = table.columns[col_idx];
-				// uint16_t table_page_num_rows = 0;
-				// std::vector<int32_t> table_data;
-				// std::vector<uint8_t> table_bitmap;
-				// table_data.reserve(2048);
-				// table_bitmap.reserve(256);
-				// auto save_page = [&table_column, &table_page_num_rows, &table_data, &table_bitmap]() {
-				// 	auto* table_page = table_column.new_page()->data;
-				// 	std::memset(table_page, 0, PAGE_SIZE);
-				// 	*reinterpret_cast<uint16_t*>(table_page) = table_page_num_rows;
-				// 	*reinterpret_cast<uint16_t*>(table_page + 2) = static_cast<uint16_t>(table_data.size());
-				// 	memcpy(table_page + 4, table_data.data(), table_data.size() * 4);
-				// 	memcpy(table_page + PAGE_SIZE - table_bitmap.size(), table_bitmap.data(), table_bitmap.size());
-				// 	table_page_num_rows = 0;
-				// 	table_data.clear();
-				// 	table_bitmap.clear();
-				// 	};
-
 
 				uint16_t              table_page_num_rows = 0;
 				std::vector<char>     table_data;
@@ -401,7 +382,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 					auto   first_page = true;
 					while (offset < table_data.size()) {
 						auto* page = table_column.new_page()->data;
-						// std::memset(page, 0, PAGE_SIZE);  // TODO: remove
 						if (first_page) {
 							*reinterpret_cast<uint16_t*>(page) = 0xffff;
 							first_page = false;
@@ -417,7 +397,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 					};
 				auto save_page = [&table_column, &table_page_num_rows, &table_data, &offsets, &table_bitmap]() {
 					auto* page = table_column.new_page()->data;
-					// std::memset(page, 0, PAGE_SIZE);  // TODO: remove
 					*reinterpret_cast<uint16_t*>(page) = table_page_num_rows;
 					*reinterpret_cast<uint16_t*>(page + 2) = static_cast<uint16_t>(offsets.size());
 					memcpy(page + 4, offsets.data(), offsets.size() * 2);
@@ -440,13 +419,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 						if (get_bitmap(index_bitmap, i)) {
 							auto value = materialize_varchar(inputs, data_begin[data_idx++]);
 
-							// if (4 + (table_data.size() + 1) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
-							// 	save_page();
-							// }
-							// set_bitmap(table_bitmap, table_page_num_rows);
-							// table_data.emplace_back(value);
-							// ++table_page_num_rows;
-
 							if (value.size() > PAGE_SIZE - 7) {
 								if (table_page_num_rows > 0) {
 									save_page();
@@ -467,12 +439,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 								column_logs[col_idx] << value << '\n';
 						}
 						else {
-							// if (4 + (table_data.size()) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
-							// 	save_page();
-							// }
-							// unset_bitmap(table_bitmap, table_page_num_rows);
-							// ++table_page_num_rows;
-
 							if (4 + offsets.size() * 2 + table_data.size() + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
 								save_page();
 							}

@@ -47,7 +47,6 @@ std::vector<struct Attribute> infer_attributes_from_csv(const std::string& csv_p
 				col_idx++;
 				continue;
 			}
-			// Skip empty/null values
 			if (value.empty()) {
 				col_idx++;
 				continue;
@@ -66,7 +65,7 @@ std::vector<struct Attribute> infer_attributes_from_csv(const std::string& csv_p
 	return attributes;
 }
 
-static bool idx_get_bitmap(const uint8_t* bitmap, uint16_t idx) {
+static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
 	auto byte_idx = idx / 8;
 	auto bit = idx % 8;
 	return bitmap[byte_idx] & (1u << bit);
@@ -87,7 +86,7 @@ static void dump_index(const ColumnarIndex& index) {
 				page + INDEX_PAGE_SIZE - (num_rows + 7) / 8);
 			uint16_t data_idx = 0;
 			for (uint16_t i = 0; i < num_rows; ++i) {
-				if (idx_get_bitmap(bitmap, i)) {
+				if (get_bitmap(bitmap, i)) {
 					values[row_idx] = data_begin[data_idx++];
 				}
 				++row_idx;
@@ -144,7 +143,7 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 				auto* bitmap = reinterpret_cast<const uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
 				uint16_t data_idx = 0;
 				for (uint16_t i = 0; i < num_rows; ++i) {
-					if (idx_get_bitmap(bitmap, i)) {
+					if (get_bitmap(bitmap, i)) {
 						table_values[table_row_idx++] = data_begin[data_idx++];
 					}
 					else {
@@ -195,7 +194,7 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 					auto* bitmap = reinterpret_cast<const uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
 					uint16_t data_idx = 0;
 					for (uint16_t i = 0; i < num_rows; ++i) {
-						if (idx_get_bitmap(bitmap, i)) {
+						if (get_bitmap(bitmap, i)) {
 							auto offset = offset_begin[data_idx++];
 							std::string value{ string_begin, data_begin + offset };
 							string_begin = data_begin + offset;
@@ -223,7 +222,7 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 			auto* bitmap = reinterpret_cast<const uint8_t*>(page + INDEX_PAGE_SIZE - (num_rows + 7) / 8);
 			uint16_t data_idx = 0;
 			for (uint16_t i = 0; i < num_rows; ++i) {
-				if (idx_get_bitmap(bitmap, i)) {
+				if (get_bitmap(bitmap, i)) {
 					index_values[index_row_idx++] = data_begin[data_idx++];
 				}
 				else {
@@ -437,140 +436,24 @@ TEST_CASE("Test conversion from columnar (int32)") {
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
 	ColumnarTable& table = inputs[0];
 	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+	ColumnarTable reverted_table = index.to_columnar(inputs);
 
 	if (DEBUG) {
-		std::cout << "Dump Table\n";
+		std::cout << "Dump Original Table\n";
 		Table row_table = Table::from_columnar(table);
 		row_table.print(row_table.table());
 		dump_index(index);
+		std::cout << "Dump Reverted Table\n";
+		Table reverted_row_table = Table::from_columnar(reverted_table);
+		reverted_row_table.print(reverted_row_table.table());
 	}
 
 	REQUIRE(tables_match(table, index, inputs));
+	REQUIRE(equal_columnar_tables(table, reverted_table));
 }
-
-// TEST_CASE("Test reference emplacement") { // TODO: remove
-// 	ColumnarIndex index;
-// 	std::vector<value_t> ref_vector;
-
-// 	std::vector<int32_t> col1 = { 1,2,3 };
-// 	for (auto& x : col1) {
-// 		value_t v = make_int32(x);
-// 		ref_vector.push_back(v);
-// 	}
-// 	index.columns.emplace_back(DataType::INT32);
-// 	emplace_ref_vector(index, ref_vector, 0);
-// 	ref_vector.clear();
-
-// 	index.columns.emplace_back(DataType::INT32);
-
-// 	std::vector<int32_t> col2 = { 4,5,6 };
-// 	for (auto& x : col2) {
-// 		value_t v = make_int32(x);
-// 		ref_vector.push_back(v);
-// 	}
-// 	index.columns.emplace_back(DataType::INT32);
-// 	emplace_ref_vector(index, ref_vector, 2);
-// 	ref_vector.clear();
-
-// 	index.columns.emplace_back(DataType::INT32);
-
-// 	if (DEBUG) {
-// 		dump_index(index);
-// 	}
-// }
 
 TEST_CASE("Test conversion from columnar (varchar)") {
 	const std::string csv_path = "tests/test_sets/varchar.csv";
-	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
-	std::vector<ColumnarTable> inputs;
-	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
-	ColumnarTable& table = inputs[0];
-	ColumnarIndex index = ColumnarIndex::from_columnar(table);
-
-	if (DEBUG) {
-		std::cout << "Dump Table\n";
-		Table row_table = Table::from_columnar(table);
-		row_table.print(row_table.table());
-		dump_index(index);
-	}
-
-	REQUIRE(tables_match(table, index, inputs));
-}
-
-TEST_CASE("Test conversion from columnar (max string length)") {
-	const std::string csv_path = "tests/test_sets/max_string.csv";
-	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
-	std::vector<ColumnarTable> inputs;
-	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
-	ColumnarTable& table = inputs[0];
-	ColumnarIndex index = ColumnarIndex::from_columnar(table);
-
-	if (DEBUG) {
-		std::cout << "Dump Table\n";
-		Table row_table = Table::from_columnar(table);
-		row_table.print(row_table.table());
-		dump_index(index);
-	}
-
-	REQUIRE(tables_match(table, index, inputs));
-}
-
-TEST_CASE("Test conversion from columnar (long strings)") {
-	const std::string csv_path = "tests/test_sets/long_strings.csv";
-	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
-	std::vector<ColumnarTable> inputs;
-	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
-	ColumnarTable& table = inputs[0];
-	ColumnarIndex index = ColumnarIndex::from_columnar(table);
-
-	if (DEBUG) {
-		std::cout << "Dump Table\n";
-		Table row_table = Table::from_columnar(table);
-		row_table.print(row_table.table());
-		dump_index(index);
-	}
-
-	REQUIRE(tables_match(table, index, inputs));
-}
-
-TEST_CASE("Test conversion from columnar (multi page long strings)") {
-	const std::string csv_path = "tests/test_sets/multi_page_long_strings.csv";
-	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
-	std::vector<ColumnarTable> inputs;
-	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
-	ColumnarTable& table = inputs[0];
-	ColumnarIndex index = ColumnarIndex::from_columnar(table);
-
-	if (DEBUG) {
-		std::cout << "Dump Table\n";
-		Table row_table = Table::from_columnar(table);
-		row_table.print(row_table.table());
-		dump_index(index);
-	}
-
-	REQUIRE(tables_match(table, index, inputs));
-}
-
-TEST_CASE("Test conversion from columnar (full)") {
-	const std::string csv_path = "tests/test_sets/full.csv";
-	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
-	std::vector<ColumnarTable> inputs;
-	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
-	ColumnarTable& table = inputs[0];
-	ColumnarIndex index = ColumnarIndex::from_columnar(table);
-
-	if (DEBUG) {
-		std::cout << "Dump Table\n";
-		Table row_table = Table::from_columnar(table);
-		row_table.print(row_table.table());
-		dump_index(index);
-	}
-
-	REQUIRE(tables_match(table, index, inputs));
-}
-
-TEST_CASE("Test conversion to columnar (int32)") {
-	const std::string csv_path = "tests/test_sets/int.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;
 	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
@@ -592,7 +475,76 @@ TEST_CASE("Test conversion to columnar (int32)") {
 	REQUIRE(equal_columnar_tables(table, reverted_table));
 }
 
-TEST_CASE("Test conversion to columnar (full)") {
+TEST_CASE("Test conversion from columnar (max string length)") {
+	const std::string csv_path = "tests/test_sets/max_string.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+	ColumnarTable reverted_table = index.to_columnar(inputs);
+
+	if (DEBUG) {
+		std::cout << "Dump Original Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+		std::cout << "Dump Reverted Table\n";
+		Table reverted_row_table = Table::from_columnar(reverted_table);
+		reverted_row_table.print(reverted_row_table.table());
+	}
+
+	REQUIRE(tables_match(table, index, inputs));
+	REQUIRE(equal_columnar_tables(table, reverted_table));
+}
+
+TEST_CASE("Test conversion from columnar (long strings)") {
+	const std::string csv_path = "tests/test_sets/long_strings.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+	ColumnarTable reverted_table = index.to_columnar(inputs);
+
+	if (DEBUG) {
+		std::cout << "Dump Original Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+		std::cout << "Dump Reverted Table\n";
+		Table reverted_row_table = Table::from_columnar(reverted_table);
+		reverted_row_table.print(reverted_row_table.table());
+	}
+
+	REQUIRE(tables_match(table, index, inputs));
+	REQUIRE(equal_columnar_tables(table, reverted_table));
+}
+
+TEST_CASE("Test conversion from columnar (multi page long strings)") {
+	const std::string csv_path = "tests/test_sets/multi_page_long_strings.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+	ColumnarTable reverted_table = index.to_columnar(inputs);
+
+	if (DEBUG) {
+		std::cout << "Dump Original Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+		std::cout << "Dump Reverted Table\n";
+		Table reverted_row_table = Table::from_columnar(reverted_table);
+		reverted_row_table.print(reverted_row_table.table());
+	}
+
+	REQUIRE(tables_match(table, index, inputs));
+	REQUIRE(equal_columnar_tables(table, reverted_table));
+}
+
+TEST_CASE("Test conversion from columnar (full)") {
 	const std::string csv_path = "tests/test_sets/full.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<ColumnarTable> inputs;

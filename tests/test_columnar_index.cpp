@@ -68,7 +68,7 @@ std::vector<struct Attribute> infer_attributes_from_csv(const std::string& csv_p
 
 static bool idx_get_bitmap(const uint8_t* bitmap, uint16_t idx) {
 	auto byte_idx = idx / 8;
-	auto bit      = idx % 8;
+	auto bit = idx % 8;
 	return bitmap[byte_idx] & (1u << bit);
 }
 
@@ -79,7 +79,7 @@ static void dump_index(const ColumnarIndex& index) {
 		std::vector<std::optional<value_t>> values(index.num_rows);
 		size_t                              row_idx = 0;
 		for (auto* page_ptr : column.pages) {
-			auto* page     = page_ptr->data;
+			auto* page = page_ptr->data;
 			auto  num_rows = *reinterpret_cast<const uint16_t*>(page);
 			auto* data_begin =
 				reinterpret_cast<const value_t*>(page + 4);
@@ -101,7 +101,8 @@ static void dump_index(const ColumnarIndex& index) {
 			if (c) std::cout << ',';
 			if (cols[c][r].has_value()) {
 				std::cout << resolve_int32(cols[c][r].value());
-			} else {
+			}
+			else {
 				std::cout << "NULL";
 			}
 		}
@@ -114,21 +115,21 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 		std::cerr << "Row count mismatch: table=" << table.num_rows << " index=" << index.num_rows << '\n';
 		return false;
 	}
-	
+
 	if (table.columns.size() != index.columns.size()) {
 		std::cerr << "Column count mismatch: table=" << table.columns.size() << " index=" << index.columns.size() << '\n';
 		return false;
 	}
-	
+
 	for (size_t col_idx = 0; col_idx < table.columns.size(); ++col_idx) {
 		auto& table_column = table.columns[col_idx];
 		auto& index_column = index.columns[col_idx];
-		
+
 		if (table_column.type != index_column.type) {
 			std::cerr << "Type mismatch at column " << col_idx << '\n';
 			return false;
 		}
-		
+
 		// Extract values from table
 		std::vector<std::optional<std::variant<int32_t, std::string>>> table_values(table.num_rows);
 		size_t table_row_idx = 0;
@@ -136,7 +137,7 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 			auto* page_ptr = table_column.pages[page_iter];
 			auto* page = page_ptr->data;
 			auto num_rows = *reinterpret_cast<const uint16_t*>(page);
-			
+
 			switch (table_column.type) {
 			case DataType::INT32: {
 				auto* data_begin = reinterpret_cast<const int32_t*>(page + 4);
@@ -145,7 +146,8 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 				for (uint16_t i = 0; i < num_rows; ++i) {
 					if (idx_get_bitmap(bitmap, i)) {
 						table_values[table_row_idx++] = data_begin[data_idx++];
-					} else {
+					}
+					else {
 						++table_row_idx;
 					}
 				}
@@ -156,34 +158,36 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 					// Long string header page
 					auto num_chars = *reinterpret_cast<const uint16_t*>(page + 2);
 					auto* data_begin = reinterpret_cast<const char*>(page + 4);
-					std::string value{data_begin, data_begin + num_chars};
-					
+					std::string value{ data_begin, data_begin + num_chars };
+
 					// Collect continuation pages
 					size_t next_page_idx = page_iter + 1;
 					while (next_page_idx < table_column.pages.size()) {
 						auto* next_page = table_column.pages[next_page_idx]->data;
 						auto next_num_rows = *reinterpret_cast<const uint16_t*>(next_page);
-						
+
 						if (next_num_rows != 0xfffe) {
 							break; // Not a continuation page
 						}
-						
+
 						auto next_num_chars = *reinterpret_cast<const uint16_t*>(next_page + 2);
 						auto* next_data_begin = reinterpret_cast<const char*>(next_page + 4);
 						value.insert(value.end(), next_data_begin, next_data_begin + next_num_chars);
-						
+
 						page_iter = next_page_idx;
 						next_page_idx++;
 					}
-					
+
 					if (table_row_idx >= table.num_rows) {
 						throw std::runtime_error("table_row_idx out of bounds");
 					}
 					table_values[table_row_idx++] = value;
-				} else if (num_rows == 0xfffe) {
+				}
+				else if (num_rows == 0xfffe) {
 					// Continuation page without header - skip it
 					continue;
-				} else {
+				}
+				else {
 					auto num_non_null = *reinterpret_cast<const uint16_t*>(page + 2);
 					auto* offset_begin = reinterpret_cast<const uint16_t*>(page + 4);
 					auto* data_begin = reinterpret_cast<const char*>(page + 4 + num_non_null * 2);
@@ -193,10 +197,11 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 					for (uint16_t i = 0; i < num_rows; ++i) {
 						if (idx_get_bitmap(bitmap, i)) {
 							auto offset = offset_begin[data_idx++];
-							std::string value{string_begin, data_begin + offset};
+							std::string value{ string_begin, data_begin + offset };
 							string_begin = data_begin + offset;
 							table_values[table_row_idx++] = value;
-						} else {
+						}
+						else {
 							++table_row_idx;
 						}
 					}
@@ -207,7 +212,7 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 				throw std::runtime_error("Unsupported type in tables_match");
 			}
 		}
-		
+
 		// Extract values from index
 		std::vector<std::optional<value_t>> index_values(index.num_rows);
 		size_t index_row_idx = 0;
@@ -220,12 +225,13 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 			for (uint16_t i = 0; i < num_rows; ++i) {
 				if (idx_get_bitmap(bitmap, i)) {
 					index_values[index_row_idx++] = data_begin[data_idx++];
-				} else {
+				}
+				else {
 					++index_row_idx;
 				}
 			}
 		}
-		
+
 		// Compare values
 		for (size_t row_idx = 0; row_idx < table.num_rows; ++row_idx) {
 			if (!table_values[row_idx].has_value() && !index_values[row_idx].has_value()) {
@@ -235,27 +241,120 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 				std::cerr << "NULL mismatch at row=" << row_idx << " col=" << col_idx << '\n';
 				return false;
 			}
-			
+
 			if (table_column.type == DataType::INT32) {
 				int32_t table_val = std::get<int32_t>(table_values[row_idx].value());
 				int32_t index_val = resolve_int32(index_values[row_idx].value());
 				if (table_val != index_val) {
-					std::cerr << "INT32 mismatch at row=" << row_idx << " col=" << col_idx 
-					          << " table=" << table_val << " index=" << index_val << '\n';
+					std::cerr << "INT32 mismatch at row=" << row_idx << " col=" << col_idx
+						<< " table=" << table_val << " index=" << index_val << '\n';
 					return false;
 				}
-			} else if (table_column.type == DataType::VARCHAR) {
+			}
+			else if (table_column.type == DataType::VARCHAR) {
 				std::string table_val = std::get<std::string>(table_values[row_idx].value());
 				std::string index_val = index.materialize_varchar(inputs, index_values[row_idx].value());
 				if (table_val != index_val) {
-					std::cerr << "VARCHAR mismatch at row=" << row_idx << " col=" << col_idx 
-					          << " table=\"" << table_val << "\" index=\"" << index_val << "\"\n";
+					std::cerr << "VARCHAR mismatch at row=" << row_idx << " col=" << col_idx
+						<< " table=\"" << table_val << "\" index=\"" << index_val << "\"\n";
 					return false;
 				}
 			}
 		}
 	}
-	
+
+	return true;
+}
+
+static bool equal_columnar_tables(const ColumnarTable& table1,
+	const ColumnarTable& table2) {
+	if (table1.num_rows != table2.num_rows) {
+		if (DEBUG) std::cout << "Row count mismatch: table1=" << table1.num_rows << " table2=" << table2.num_rows << '\n';
+		return false;
+	}
+	if (DEBUG) std::cout << "Row count: " << table1.num_rows << '\n';
+
+	if (table1.columns.size() != table2.columns.size()) {
+		if (DEBUG) std::cout << "Column count mismatch: table1=" << table1.columns.size() << " table2=" << table2.columns.size() << '\n';
+		return false;
+	}
+	if (DEBUG) std::cout << "Column count: " << table1.columns.size() << '\n';
+
+	for (size_t col_idx = 0; col_idx < table1.columns.size(); col_idx++) {
+		const Column& column1 = table1.columns[col_idx];
+		const Column& column2 = table2.columns[col_idx];
+
+		if (column1.type != column2.type) {
+			if (DEBUG) std::cout << "Type mismatch at column " << col_idx << '\n';
+			return false;
+		}
+		if (DEBUG) std::cout << "Column " << col_idx << " type matches\n";
+
+		if (column1.pages.size() != column2.pages.size()) {
+			if (DEBUG) std::cout << "Page count mismatch at column " << col_idx << ": table1=" << column1.pages.size() << " table2=" << column2.pages.size() << '\n';
+			return false;
+		}
+		if (DEBUG) std::cout << "Column " << col_idx << " page count: " << column1.pages.size() << '\n';
+
+		for (size_t page_idx = 0; page_idx < column1.pages.size(); page_idx++) {
+			const uint8_t* data1 = reinterpret_cast<const uint8_t*>(column1.pages[page_idx]->data);
+			const uint8_t* data2 = reinterpret_cast<const uint8_t*>(column2.pages[page_idx]->data);
+			uint16_t num_rows1 = *reinterpret_cast<const uint16_t*>(column1.pages[page_idx]->data);
+			uint16_t num_rows2 = *reinterpret_cast<const uint16_t*>(column2.pages[page_idx]->data);
+			
+			if (num_rows1 != num_rows2) {
+				if (DEBUG) std::cout << "Row count mismatch at column " << col_idx << " page " << page_idx 
+					<< ": table1=" << num_rows1 << " table2=" << num_rows2 << '\n';
+				return false;
+			}
+			
+			size_t bitmap_size = (num_rows1 + 7) / 8;
+			
+			// Count non-null int32 values in each page
+			uint16_t count1 = 0, count2 = 0;
+			for (uint16_t i = 0; i < num_rows1; i++) {
+				size_t bitmap_idx = PAGE_SIZE - bitmap_size + (i / 8);
+				uint8_t bit = i % 8;
+				if (data1[bitmap_idx] & (1u << bit)) count1++;
+				if (data2[bitmap_idx] & (1u << bit)) count2++;
+			}
+			
+			if (DEBUG) {
+				std::cout << "Column " << col_idx << " page " << page_idx << ":\n";
+				std::cout << "  Table1: " << num_rows1 << " rows, " << count1 << " non-null int32\n";
+				std::cout << "  Table2: " << num_rows2 << " rows, " << count2 << " non-null int32\n";
+			}
+			
+			// Compare header (num_rows, num_non_null)
+			if (std::memcmp(data1, data2, 4) != 0) {
+				if (DEBUG) std::cout << "Header mismatch at column " << col_idx << " page " << page_idx << '\n';
+				return false;
+			}
+			
+			// Compare data section
+			size_t data_size = count1 * 4; // int32 size
+			if (std::memcmp(data1 + 4, data2 + 4, data_size) != 0) {
+				if (DEBUG) std::cout << "Data section mismatch at column " << col_idx << " page " << page_idx << '\n';
+				return false;
+			}
+			
+			// Compare bitmap bit-by-bit for only the used bits
+			for (uint16_t i = 0; i < num_rows1; i++) {
+				size_t bitmap_idx = PAGE_SIZE - bitmap_size + (i / 8);
+				uint8_t bit = i % 8;
+				bool bit1 = data1[bitmap_idx] & (1u << bit);
+				bool bit2 = data2[bitmap_idx] & (1u << bit);
+				if (bit1 != bit2) {
+					if (DEBUG) std::cout << "Bitmap bit mismatch at column " << col_idx << " page " << page_idx 
+						<< " row " << i << ": table1=" << bit1 << " table2=" << bit2 << '\n';
+					return false;
+				}
+			}
+			
+			if (DEBUG) std::cout << "Column " << col_idx << " page " << page_idx << " data matches\n";
+		}
+	}
+	if (DEBUG) std::cout << "All fields match\n";
 	return true;
 }
 
@@ -273,7 +372,7 @@ TEST_CASE("Test conversion from columnar (int32)") {
 		row_table.print(row_table.table());
 		dump_index(index);
 	}
-	
+
 	REQUIRE(tables_match(table, index, inputs));
 }
 
@@ -287,7 +386,7 @@ TEST_CASE("Test reference emplacement") { // TODO: remove
 		ref_vector.push_back(v);
 	}
 	index.columns.emplace_back(DataType::INT32);
-	emplace_ref_vector(index,ref_vector,0);
+	emplace_ref_vector(index, ref_vector, 0);
 	ref_vector.clear();
 
 	index.columns.emplace_back(DataType::INT32);
@@ -298,7 +397,7 @@ TEST_CASE("Test reference emplacement") { // TODO: remove
 		ref_vector.push_back(v);
 	}
 	index.columns.emplace_back(DataType::INT32);
-	emplace_ref_vector(index,ref_vector,2);
+	emplace_ref_vector(index, ref_vector, 2);
 	ref_vector.clear();
 
 	index.columns.emplace_back(DataType::INT32);
@@ -322,7 +421,7 @@ TEST_CASE("Test conversion from columnar (varchar)") {
 		row_table.print(row_table.table());
 		dump_index(index);
 	}
-	
+
 	REQUIRE(tables_match(table, index, inputs));
 }
 
@@ -340,7 +439,7 @@ TEST_CASE("Test conversion from columnar (max string length)") {
 		row_table.print(row_table.table());
 		dump_index(index);
 	}
-	
+
 	REQUIRE(tables_match(table, index, inputs));
 }
 
@@ -358,7 +457,7 @@ TEST_CASE("Test conversion from columnar (long strings)") {
 		row_table.print(row_table.table());
 		dump_index(index);
 	}
-	
+
 	REQUIRE(tables_match(table, index, inputs));
 }
 
@@ -376,6 +475,47 @@ TEST_CASE("Test conversion from columnar (multi page long strings)") {
 		row_table.print(row_table.table());
 		dump_index(index);
 	}
-	
+
 	REQUIRE(tables_match(table, index, inputs));
+}
+
+TEST_CASE("Test conversion from columnar (full)") {
+	const std::string csv_path = "tests/test_sets/full.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+
+	if (DEBUG) {
+		std::cout << "Dump Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+	}
+
+	REQUIRE(tables_match(table, index, inputs));
+}
+
+TEST_CASE("Test conversion to columnar") {
+	const std::string csv_path = "tests/test_sets/int.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(table);
+	ColumnarTable reverted_table = index.to_columnar();
+
+	if (DEBUG) {
+		std::cout << "Dump Original Table\n";
+		Table row_table = Table::from_columnar(table);
+		row_table.print(row_table.table());
+		dump_index(index);
+		std::cout << "Dump Reverted Table\n";
+		Table reverted_row_table = Table::from_columnar(reverted_table);
+		reverted_row_table.print(reverted_row_table.table());
+	}
+
+	REQUIRE(tables_match(table, index, inputs));
+	REQUIRE(equal_columnar_tables(table, reverted_table));
 }

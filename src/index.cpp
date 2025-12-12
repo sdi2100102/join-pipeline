@@ -10,17 +10,18 @@
 #include <sstream>
 #include <variant>
 #include <limits>
+#include <statement.h>
 #include "value.h"
 
 #define DEBUG false
 
-bool get_index_bitmap(const uint8_t* bitmap, uint16_t idx) {
+static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
 	auto byte_idx = idx / 8;
 	auto bit = idx % 8;
 	return bitmap[byte_idx] & (1u << bit);
 }
 
-void set_index_bitmap(std::vector<uint8_t>& bitmap, uint16_t idx) {
+static void set_bitmap(std::vector<uint8_t>& bitmap, uint16_t idx) {
 	while (bitmap.size() < idx / 8 + 1) {
 		bitmap.emplace_back(0);
 	}
@@ -29,7 +30,7 @@ void set_index_bitmap(std::vector<uint8_t>& bitmap, uint16_t idx) {
 	bitmap[byte_idx] |= (1u << bit);
 }
 
-void unset_index_bitmap(std::vector<uint8_t>& bitmap, uint16_t idx) {
+static void unset_bitmap(std::vector<uint8_t>& bitmap, uint16_t idx) {
 	while (bitmap.size() < idx / 8 + 1) {
 		bitmap.emplace_back(0);
 	}
@@ -40,7 +41,6 @@ void unset_index_bitmap(std::vector<uint8_t>& bitmap, uint16_t idx) {
 
 void emplace_ref_vector(ColumnarIndex& index, const std::vector<value_t>& ref_vector, size_t col_idx) {
 	namespace views = ranges::views;
-	index.num_rows = ref_vector.size();
 	auto& column = index.columns.at(col_idx);
 	uint16_t             num_rows = 0;
 	std::vector<value_t> data;
@@ -62,7 +62,7 @@ void emplace_ref_vector(ColumnarIndex& index, const std::vector<value_t>& ref_ve
 			if (4 + (data.size() + 1) * 8 + (num_rows / 8 + 1) > PAGE_SIZE) {
 				save_page();
 			}
-			set_index_bitmap(bitmap, num_rows);
+			set_bitmap(bitmap, num_rows);
 			data.emplace_back(value);
 			++num_rows;
 		}
@@ -71,7 +71,7 @@ void emplace_ref_vector(ColumnarIndex& index, const std::vector<value_t>& ref_ve
 			if (4 + (data.size()) * 8 + (num_rows / 8 + 1) > PAGE_SIZE) {
 				save_page();
 			}
-			unset_index_bitmap(bitmap, num_rows);
+			unset_bitmap(bitmap, num_rows);
 			++num_rows;
 		}
 	}
@@ -85,11 +85,12 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 	ColumnarIndex index;
 	for (auto& column : table.columns)
 		index.columns.emplace_back(column.type); // pre-allocate number of columns needed
+	index.num_rows = table.num_rows;
 
 	namespace views = ranges::views;
 	std::vector<DataType> types(table.columns.size());
 	std::vector<std::ostringstream> column_logs(table.columns.size()); // TODO: remove debug streams
-	size_t page_idx = 0;
+	size_t page_idx = 0; // TODO: remove
 	auto task = [&](size_t begin, size_t end) {
 		std::vector<value_t> ref_vector(table.num_rows, VALNAN);
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
@@ -107,7 +108,7 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 						reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
 					uint16_t data_idx = 0;
 					for (uint16_t i = 0; i < num_rows; ++i) {
-						if (get_index_bitmap(bitmap, i)) {
+						if (get_bitmap(bitmap, i)) {
 							auto value = data_begin[data_idx++];
 							if (row_idx >= table.num_rows) {
 								throw std::runtime_error("row_idx");
@@ -144,7 +145,7 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 							reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
 						uint16_t data_idx = 0;
 						for (uint16_t i = 0; i < num_rows; ++i) {
-							if (get_index_bitmap(bitmap, i)) {
+							if (get_bitmap(bitmap, i)) {
 								if (row_idx >= table.num_rows)
 									throw std::runtime_error("row_idx");
 								value_fields_t fields = { (uint8_t)table_idx,(uint8_t)col_idx,(uint32_t)page_idx,(uint16_t)data_idx++ };
@@ -176,12 +177,6 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 
 	return index;
 }
-
-ColumnarTable ColumnarIndex::to_columnar() const {
-	ColumnarTable table = {};
-	return table;
-}
-
 
 std::string ColumnarIndex::materialize_varchar(const std::vector<ColumnarTable>& inputs, value_t ref) {
 	if (ref == VALNAN)
@@ -253,4 +248,130 @@ std::string ColumnarIndex::materialize_varchar(const std::vector<ColumnarTable>&
 	}
 
 	return value;
+}
+
+void emplace_to_columnar(ColumnarTable& table, value_t ref, size_t col_idx, size_t row_idx) {
+	Column& column = table.columns[col_idx];
+	if (!is_varchar(ref)) {
+		uint16_t num_rows = 0;
+		std::vector<int32_t> data;
+		std::vector<uint8_t> bitmap;
+		data.reserve(2048);
+		bitmap.reserve(256);
+		auto save_page = [&column, &num_rows, &data, &bitmap]() {
+			auto* page = column.new_page()->data;
+			*reinterpret_cast<uint16_t*>(page) = num_rows;
+			*reinterpret_cast<uint16_t*>(page + 2) = static_cast<uint16_t>(data.size());
+			memcpy(page + 4, data.data(), data.size() * 4);
+			memcpy(page + PAGE_SIZE - bitmap.size(), bitmap.data(), bitmap.size());
+			num_rows = 0;
+			data.clear();
+			bitmap.clear();
+			};
+		Data value;
+		if (ref == VALNAN)
+			value = std::monostate{};
+		else
+			value = resolve_int32(ref);
+		std::visit(
+			[&save_page, &column, &num_rows, &data, &bitmap](const auto value) {
+				using T = std::decay_t<decltype(value)>;
+				if constexpr (std::is_same_v<T, int32_t>) {
+					if (4 + (data.size() + 1) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
+						save_page();
+					}
+					set_bitmap(bitmap, num_rows);
+					data.emplace_back(value);
+					++num_rows;
+				}
+				else if constexpr (std::is_same_v<T, std::monostate>) {
+					if (4 + (data.size()) * 4 + (num_rows / 8 + 1) > PAGE_SIZE) {
+						save_page();
+					}
+					unset_bitmap(bitmap, num_rows);
+					++num_rows;
+				}
+			},
+			value);
+		if (num_rows != 0) {
+			save_page();
+		}
+	}
+	else {
+		throw std::runtime_error("Usupported varchar data type");
+	}
+}
+
+ColumnarTable ColumnarIndex::to_columnar() const {
+	ColumnarTable table;
+	for (auto& index_column : this->columns)
+		table.columns.emplace_back(index_column.type); // pre-allocate number of columns needed
+	table.num_rows = this->num_rows;
+	namespace views = ranges::views;
+	std::vector<std::ostringstream> column_logs(this->columns.size()); // TODO: remove debug streams
+	auto task = [&](size_t begin, size_t end) {
+		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
+			auto& index_column = this->columns[col_idx];
+
+			Column& table_column = table.columns[col_idx];
+			uint16_t table_page_num_rows = 0;
+			std::vector<int32_t> table_data;
+			std::vector<uint8_t> table_bitmap;
+			table_data.reserve(2048);
+			table_bitmap.reserve(256);
+			auto save_page = [&table_column, &table_page_num_rows, &table_data, &table_bitmap]() {
+				auto* table_page = table_column.new_page()->data;
+				std::memset(table_page, 0, PAGE_SIZE);
+                *reinterpret_cast<uint16_t*>(table_page) = table_page_num_rows;
+                *reinterpret_cast<uint16_t*>(table_page + 2) = static_cast<uint16_t>(table_data.size());
+				memcpy(table_page + 4, table_data.data(), table_data.size() * 4);
+				memcpy(table_page + PAGE_SIZE - table_bitmap.size(), table_bitmap.data(), table_bitmap.size());
+				table_page_num_rows = 0;
+				table_data.clear();
+				table_bitmap.clear();
+				};
+
+			for (auto* index_page :
+				index_column.pages | views::transform([](auto* index_page) { return index_page->data; })) {
+				auto  index_page_num_rows = *reinterpret_cast<uint16_t*>(index_page);
+				auto* data_begin = reinterpret_cast<value_t*>(index_page + 4);
+				auto* index_bitmap = reinterpret_cast<uint8_t*>(index_page + PAGE_SIZE - (index_page_num_rows + 7) / 8);
+				uint16_t data_idx = 0;
+
+				for (uint16_t i = 0; i < index_page_num_rows; ++i) {
+                    if (get_bitmap(index_bitmap, i)) {
+						auto value = resolve_int32(data_begin[data_idx++]);
+
+						if (4 + (table_data.size() + 1) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+							save_page();
+						}
+						set_bitmap(table_bitmap, table_page_num_rows);
+						table_data.emplace_back(value);
+						++table_page_num_rows;
+
+						if (DEBUG)
+							column_logs[col_idx] << value << '\n';
+					}
+					else {
+						if (4 + (table_data.size()) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+							save_page();
+						}
+						unset_bitmap(table_bitmap, table_page_num_rows);
+						++table_page_num_rows;
+					}
+				}
+			}
+			if (table_page_num_rows != 0) {
+				save_page();
+			}
+			if (DEBUG)
+				column_logs[col_idx] << '\n';
+		}
+		};
+	filter_tp.run(task, this->columns.size());
+	if (DEBUG)
+		for (auto& log : column_logs) {
+			std::cout << log.str();
+		}
+	return table;
 }

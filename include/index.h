@@ -3,7 +3,7 @@
 #include "table.h"  
 #include "value.h" 
 
-constexpr size_t INDEX_PAGE_SIZE = 8192;
+constexpr size_t INDEX_PAGE_SIZE = 8192; // TODO: CHANGE TO PAGE_SIZE
 
 struct alignas(8) IndexPage {
 	std::byte data[INDEX_PAGE_SIZE];

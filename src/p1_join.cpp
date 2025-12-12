@@ -52,6 +52,9 @@ namespace MyRowJoin {
                 if (is_varchar(val)) {
                     std::cout << "MAJOR ERROR: assumption of int32_t keys was false" << std::endl;
                 }
+                if (val.bits == VALTNAN.bits) {
+                    continue; // ingore nulls
+                }
                 int32_t key = resolve_int32(val);
                 // if (typeid(T) != typeid(int32_t)) {
                 //     std::cout << "MAJOR ERROR: assumption of int32_t keys was false" << std::endl;
@@ -70,6 +73,9 @@ namespace MyRowJoin {
                 value_t val = right_record[right_col];
                 if (is_varchar(val)) {
                     std::cout << "MAJOR ERROR2: assumption of int32_t keys was false" << std::endl;
+                }
+                if (val.bits == VALTNAN.bits) {
+                    continue; // ingore nulls
                 }
                 int32_t key = resolve_int32(val);
                 

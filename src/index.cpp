@@ -302,7 +302,7 @@ void emplace_to_columnar(ColumnarTable& table, value_t ref, size_t col_idx, size
 	}
 }
 
-ColumnarTable ColumnarIndex::to_columnar() const {
+ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& inputs) const {
 	ColumnarTable table;
 	for (auto& index_column : this->columns)
 		table.columns.emplace_back(index_column.type); // pre-allocate number of columns needed
@@ -313,56 +313,181 @@ ColumnarTable ColumnarIndex::to_columnar() const {
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
 			auto& index_column = this->columns[col_idx];
 
-			Column& table_column = table.columns[col_idx];
-			uint16_t table_page_num_rows = 0;
-			std::vector<int32_t> table_data;
-			std::vector<uint8_t> table_bitmap;
-			table_data.reserve(2048);
-			table_bitmap.reserve(256);
-			auto save_page = [&table_column, &table_page_num_rows, &table_data, &table_bitmap]() {
-				auto* table_page = table_column.new_page()->data;
-				std::memset(table_page, 0, PAGE_SIZE);
-                *reinterpret_cast<uint16_t*>(table_page) = table_page_num_rows;
-                *reinterpret_cast<uint16_t*>(table_page + 2) = static_cast<uint16_t>(table_data.size());
-				memcpy(table_page + 4, table_data.data(), table_data.size() * 4);
-				memcpy(table_page + PAGE_SIZE - table_bitmap.size(), table_bitmap.data(), table_bitmap.size());
-				table_page_num_rows = 0;
-				table_data.clear();
-				table_bitmap.clear();
-				};
+			if (index_column.type == DataType::INT32) {
 
-			for (auto* index_page :
-				index_column.pages | views::transform([](auto* index_page) { return index_page->data; })) {
-				auto  index_page_num_rows = *reinterpret_cast<uint16_t*>(index_page);
-				auto* data_begin = reinterpret_cast<value_t*>(index_page + 4);
-				auto* index_bitmap = reinterpret_cast<uint8_t*>(index_page + PAGE_SIZE - (index_page_num_rows + 7) / 8);
-				uint16_t data_idx = 0;
+				Column& table_column = table.columns[col_idx];
+				uint16_t table_page_num_rows = 0;
+				std::vector<int32_t> table_data;
+				std::vector<uint8_t> table_bitmap;
+				table_data.reserve(2048);
+				table_bitmap.reserve(256);
+				auto save_page = [&table_column, &table_page_num_rows, &table_data, &table_bitmap]() {
+					auto* table_page = table_column.new_page()->data;
+					// std::memset(table_page, 0, PAGE_SIZE); // TODO: remove
+					*reinterpret_cast<uint16_t*>(table_page) = table_page_num_rows;
+					*reinterpret_cast<uint16_t*>(table_page + 2) = static_cast<uint16_t>(table_data.size());
+					memcpy(table_page + 4, table_data.data(), table_data.size() * 4);
+					memcpy(table_page + PAGE_SIZE - table_bitmap.size(), table_bitmap.data(), table_bitmap.size());
+					table_page_num_rows = 0;
+					table_data.clear();
+					table_bitmap.clear();
+					};
 
-				for (uint16_t i = 0; i < index_page_num_rows; ++i) {
-                    if (get_bitmap(index_bitmap, i)) {
-						auto value = resolve_int32(data_begin[data_idx++]);
+				for (auto* index_page :
+					index_column.pages | views::transform([](auto* index_page) { return index_page->data; })) {
+					auto  index_page_num_rows = *reinterpret_cast<uint16_t*>(index_page);
+					auto* data_begin = reinterpret_cast<value_t*>(index_page + 4);
+					auto* index_bitmap = reinterpret_cast<uint8_t*>(index_page + PAGE_SIZE - (index_page_num_rows + 7) / 8);
+					uint16_t data_idx = 0;
 
-						if (4 + (table_data.size() + 1) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
-							save_page();
+					for (uint16_t i = 0; i < index_page_num_rows; ++i) {
+						if (get_bitmap(index_bitmap, i)) {
+							auto value = resolve_int32(data_begin[data_idx++]);
+
+							if (4 + (table_data.size() + 1) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+								save_page();
+							}
+							set_bitmap(table_bitmap, table_page_num_rows);
+							table_data.emplace_back(value);
+							++table_page_num_rows;
+
+							if (DEBUG)
+								column_logs[col_idx] << value << '\n';
 						}
-						set_bitmap(table_bitmap, table_page_num_rows);
-						table_data.emplace_back(value);
-						++table_page_num_rows;
-
-						if (DEBUG)
-							column_logs[col_idx] << value << '\n';
-					}
-					else {
-						if (4 + (table_data.size()) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
-							save_page();
+						else {
+							if (4 + (table_data.size()) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+								save_page();
+							}
+							unset_bitmap(table_bitmap, table_page_num_rows);
+							++table_page_num_rows;
 						}
-						unset_bitmap(table_bitmap, table_page_num_rows);
-						++table_page_num_rows;
 					}
 				}
+				if (table_page_num_rows != 0) {
+					save_page();
+				}
+
 			}
-			if (table_page_num_rows != 0) {
-				save_page();
+			else if (index_column.type == DataType::VARCHAR) {
+
+				Column& table_column = table.columns[col_idx];
+				// uint16_t table_page_num_rows = 0;
+				// std::vector<int32_t> table_data;
+				// std::vector<uint8_t> table_bitmap;
+				// table_data.reserve(2048);
+				// table_bitmap.reserve(256);
+				// auto save_page = [&table_column, &table_page_num_rows, &table_data, &table_bitmap]() {
+				// 	auto* table_page = table_column.new_page()->data;
+				// 	std::memset(table_page, 0, PAGE_SIZE);
+				// 	*reinterpret_cast<uint16_t*>(table_page) = table_page_num_rows;
+				// 	*reinterpret_cast<uint16_t*>(table_page + 2) = static_cast<uint16_t>(table_data.size());
+				// 	memcpy(table_page + 4, table_data.data(), table_data.size() * 4);
+				// 	memcpy(table_page + PAGE_SIZE - table_bitmap.size(), table_bitmap.data(), table_bitmap.size());
+				// 	table_page_num_rows = 0;
+				// 	table_data.clear();
+				// 	table_bitmap.clear();
+				// 	};
+
+
+				uint16_t              table_page_num_rows = 0;
+				std::vector<char>     table_data;
+				std::vector<uint16_t> offsets;
+				std::vector<uint8_t>  table_bitmap;
+				table_data.reserve(8192);
+				offsets.reserve(4096);
+				table_bitmap.reserve(512);
+				auto save_long_string = [&table_column](std::string_view table_data) {
+					size_t offset = 0;
+					auto   first_page = true;
+					while (offset < table_data.size()) {
+						auto* page = table_column.new_page()->data;
+						// std::memset(page, 0, PAGE_SIZE);  // TODO: remove
+						if (first_page) {
+							*reinterpret_cast<uint16_t*>(page) = 0xffff;
+							first_page = false;
+						}
+						else {
+							*reinterpret_cast<uint16_t*>(page) = 0xfffe;
+						}
+						auto page_data_len = std::min(table_data.size() - offset, PAGE_SIZE - 4);
+						*reinterpret_cast<uint16_t*>(page + 2) = page_data_len;
+						memcpy(page + 4, table_data.data() + offset, page_data_len);
+						offset += page_data_len;
+					}
+					};
+				auto save_page = [&table_column, &table_page_num_rows, &table_data, &offsets, &table_bitmap]() {
+					auto* page = table_column.new_page()->data;
+					// std::memset(page, 0, PAGE_SIZE);  // TODO: remove
+					*reinterpret_cast<uint16_t*>(page) = table_page_num_rows;
+					*reinterpret_cast<uint16_t*>(page + 2) = static_cast<uint16_t>(offsets.size());
+					memcpy(page + 4, offsets.data(), offsets.size() * 2);
+					memcpy(page + 4 + offsets.size() * 2, table_data.data(), table_data.size());
+					memcpy(page + PAGE_SIZE - table_bitmap.size(), table_bitmap.data(), table_bitmap.size());
+					table_page_num_rows = 0;
+					table_data.clear();
+					offsets.clear();
+					table_bitmap.clear();
+					};
+
+				for (auto* index_page :
+					index_column.pages | views::transform([](auto* index_page) { return index_page->data; })) {
+					auto  index_page_num_rows = *reinterpret_cast<uint16_t*>(index_page);
+					auto* data_begin = reinterpret_cast<value_t*>(index_page + 4);
+					auto* index_bitmap = reinterpret_cast<uint8_t*>(index_page + PAGE_SIZE - (index_page_num_rows + 7) / 8);
+					uint16_t data_idx = 0;
+
+					for (uint16_t i = 0; i < index_page_num_rows; ++i) {
+						if (get_bitmap(index_bitmap, i)) {
+							auto value = materialize_varchar(inputs, data_begin[data_idx++]);
+
+							// if (4 + (table_data.size() + 1) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+							// 	save_page();
+							// }
+							// set_bitmap(table_bitmap, table_page_num_rows);
+							// table_data.emplace_back(value);
+							// ++table_page_num_rows;
+
+							if (value.size() > PAGE_SIZE - 7) {
+								if (table_page_num_rows > 0) {
+									save_page();
+								}
+								save_long_string(value);
+							}
+							else {
+								if (4 + (offsets.size() + 1) * 2 + (table_data.size() + value.size()) + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+									save_page();
+								}
+								set_bitmap(table_bitmap, table_page_num_rows);
+								table_data.insert(table_data.end(), value.begin(), value.end());
+								offsets.emplace_back(table_data.size());
+								++table_page_num_rows;
+							}
+
+							if (DEBUG)
+								column_logs[col_idx] << value << '\n';
+						}
+						else {
+							// if (4 + (table_data.size()) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+							// 	save_page();
+							// }
+							// unset_bitmap(table_bitmap, table_page_num_rows);
+							// ++table_page_num_rows;
+
+							if (4 + offsets.size() * 2 + table_data.size() + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
+								save_page();
+							}
+							unset_bitmap(table_bitmap, table_page_num_rows);
+							++table_page_num_rows;
+						}
+					}
+				}
+				if (table_page_num_rows != 0) {
+					save_page();
+				}
+
+			}
+			else {
+				throw std::runtime_error("Unsupported data type");
 			}
 			if (DEBUG)
 				column_logs[col_idx] << '\n';

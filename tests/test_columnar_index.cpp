@@ -300,16 +300,16 @@ static bool equal_columnar_tables(const ColumnarTable& table1,
 			const uint8_t* data2 = reinterpret_cast<const uint8_t*>(column2.pages[page_idx]->data);
 			uint16_t num_rows1 = *reinterpret_cast<const uint16_t*>(column1.pages[page_idx]->data);
 			uint16_t num_rows2 = *reinterpret_cast<const uint16_t*>(column2.pages[page_idx]->data);
-			
+
 			if (num_rows1 != num_rows2) {
-				if (DEBUG) std::cout << "Row count mismatch at column " << col_idx << " page " << page_idx 
+				if (DEBUG) std::cout << "Row count mismatch at column " << col_idx << " page " << page_idx
 					<< ": table1=" << num_rows1 << " table2=" << num_rows2 << '\n';
 				return false;
 			}
-			
+
 			size_t bitmap_size = (num_rows1 + 7) / 8;
 			size_t page_size = (column1.type == DataType::VARCHAR) ? PAGE_SIZE : PAGE_SIZE;
-			
+
 			if (column1.type == DataType::INT32) {
 				// Count non-null int32 values in each page
 				uint16_t count1 = 0, count2 = 0;
@@ -319,26 +319,26 @@ static bool equal_columnar_tables(const ColumnarTable& table1,
 					if (data1[bitmap_idx] & (1u << bit)) count1++;
 					if (data2[bitmap_idx] & (1u << bit)) count2++;
 				}
-				
+
 				if (DEBUG) {
 					std::cout << "Column " << col_idx << " page " << page_idx << ":\n";
 					std::cout << "  Table1: " << num_rows1 << " rows, " << count1 << " non-null int32\n";
 					std::cout << "  Table2: " << num_rows2 << " rows, " << count2 << " non-null int32\n";
 				}
-				
+
 				// Compare header
 				if (std::memcmp(data1, data2, 4) != 0) {
 					if (DEBUG) std::cout << "Header mismatch at column " << col_idx << " page " << page_idx << '\n';
 					return false;
 				}
-				
+
 				// Compare data section
 				size_t data_size = count1 * 4;
 				if (std::memcmp(data1 + 4, data2 + 4, data_size) != 0) {
 					if (DEBUG) std::cout << "Data section mismatch at column " << col_idx << " page " << page_idx << '\n';
 					return false;
 				}
-				
+
 				// Compare bitmap
 				for (uint16_t i = 0; i < num_rows1; i++) {
 					size_t bitmap_idx = page_size - bitmap_size + (i / 8);
@@ -346,67 +346,69 @@ static bool equal_columnar_tables(const ColumnarTable& table1,
 					bool bit1 = data1[bitmap_idx] & (1u << bit);
 					bool bit2 = data2[bitmap_idx] & (1u << bit);
 					if (bit1 != bit2) {
-						if (DEBUG) std::cout << "Bitmap bit mismatch at column " << col_idx << " page " << page_idx 
+						if (DEBUG) std::cout << "Bitmap bit mismatch at column " << col_idx << " page " << page_idx
 							<< " row " << i << '\n';
 						return false;
 					}
 				}
-			} else if (column1.type == DataType::VARCHAR) {
+			}
+			else if (column1.type == DataType::VARCHAR) {
 				// Handle long string pages (num_rows == 0xffff or 0xfffe)
 				if (num_rows1 == 0xffff || num_rows1 == 0xfffe) {
 					// For long string pages, compare the written data section
 					auto num_chars1 = *reinterpret_cast<const uint16_t*>(data1 + 2);
 					auto num_chars2 = *reinterpret_cast<const uint16_t*>(data2 + 2);
-					
+
 					if (num_chars1 != num_chars2) {
 						if (DEBUG) std::cout << "Long string char count mismatch at column " << col_idx << " page " << page_idx << '\n';
 						return false;
 					}
-					
+
 					// Compare the actual string data
 					if (std::memcmp(data1 + 4, data2 + 4, num_chars1) != 0) {
 						if (DEBUG) std::cout << "Long string data mismatch at column " << col_idx << " page " << page_idx << '\n';
 						return false;
 					}
-				} else {
+				}
+				else {
 					// Regular varchar page: compare data section before bitmap
 					auto num_non_null1 = *reinterpret_cast<const uint16_t*>(data1 + 2);
 					auto num_non_null2 = *reinterpret_cast<const uint16_t*>(data2 + 2);
-					
+
 					if (num_non_null1 != num_non_null2) {
-						if (DEBUG) std::cout << "Non-null count mismatch at column " << col_idx << " page " << page_idx 
+						if (DEBUG) std::cout << "Non-null count mismatch at column " << col_idx << " page " << page_idx
 							<< ": table1=" << num_non_null1 << " table2=" << num_non_null2 << '\n';
 						return false;
 					}
-					
+
 					// Compare header + offsets + string data
 					size_t data_section_size = 4 + num_non_null1 * 2;
 					auto* string_data1 = data1 + 4 + num_non_null1 * 2;
 					auto* string_data2 = data2 + 4 + num_non_null1 * 2;
-					
+
 					if (std::memcmp(data1, data2, data_section_size) != 0) {
 						if (DEBUG) std::cout << "Header/offset mismatch at column " << col_idx << " page " << page_idx << '\n';
 						return false;
 					}
-					
+
 					// Find actual string data length from offsets
 					auto* offsets1 = reinterpret_cast<const uint16_t*>(data1 + 4);
 					size_t actual_string_size = (num_non_null1 > 0) ? offsets1[num_non_null1 - 1] : 0;
-					
+
 					// Compare only the actual string data, not padding
 					for (size_t i = 0; i < actual_string_size; i++) {
 						if (string_data1[i] != string_data2[i]) {
 							if (DEBUG) {
-								std::cout << "String data mismatch at column " << col_idx << " page " << page_idx 
-									<< " offset " << i << ": table1='" << string_data1[i] 
-									<< "' (0x" << std::hex << (int)string_data1[i] << std::dec 
-									<< ") table2='" << string_data2[i] 
+								std::cout << "String data mismatch at column " << col_idx << " page " << page_idx
+									<< " offset " << i << ": table1='" << string_data1[i]
+									<< "' (0x" << std::hex << (int)string_data1[i] << std::dec
+									<< ") table2='" << string_data2[i]
 									<< "' (0x" << std::hex << (int)string_data2[i] << std::dec << ")\n";
 							}
 							return false;
 						}
 					}
-					
+
 					// Check bitmap section's individual bits
 					for (uint16_t i = 0; i < num_rows1; i++) {
 						size_t bitmap_idx = page_size - bitmap_size + (i / 8);
@@ -414,14 +416,14 @@ static bool equal_columnar_tables(const ColumnarTable& table1,
 						bool bit1 = data1[bitmap_idx] & (1u << bit);
 						bool bit2 = data2[bitmap_idx] & (1u << bit);
 						if (bit1 != bit2) {
-							if (DEBUG) std::cout << "Bitmap bit mismatch at column " << col_idx << " page " << page_idx 
+							if (DEBUG) std::cout << "Bitmap bit mismatch at column " << col_idx << " page " << page_idx
 								<< " row " << i << '\n';
 							return false;
 						}
 					}
 				}
 			}
-			
+
 			if (DEBUG) std::cout << "Column " << col_idx << " page " << page_idx << " data matches\n";
 		}
 	}
@@ -565,4 +567,64 @@ TEST_CASE("Test conversion from columnar (full)") {
 
 	REQUIRE(tables_match(table, index, inputs));
 	REQUIRE(equal_columnar_tables(table, reverted_table));
+}
+
+TEST_CASE("Get row") {
+	const std::string csv_path = "tests/test_sets/full.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& columnar_table = inputs[0];
+	ColumnarIndex index = ColumnarIndex::from_columnar(columnar_table);
+	Table row_table = Table::from_columnar(columnar_table);
+
+	for (size_t row_idx = 0; row_idx < row_table.number_rows(); row_idx++) {
+		std::vector<value_t> row = index.get_row(row_idx);
+		for (size_t col_idx = 0; col_idx < row_table.number_cols(); col_idx++) {
+			const auto& expected_value = row_table.table()[row_idx][col_idx];
+
+			if (columnar_table.columns[col_idx].type == DataType::INT32) {
+				if (std::holds_alternative<int32_t>(expected_value)) {
+					REQUIRE(resolve_int32(row[col_idx]) == std::get<int32_t>(expected_value));
+					if (DEBUG) std::cout << resolve_int32(row[col_idx]) << " ";
+				}
+				else {
+					if (DEBUG) std::cout << "NULL ";
+				}
+			}
+			else if (columnar_table.columns[col_idx].type == DataType::VARCHAR) {
+				if (std::holds_alternative<std::string>(expected_value)) {
+					std::string expected_str = std::get<std::string>(expected_value);
+					std::string actual_str = index.materialize_varchar(inputs, row[col_idx]);
+					REQUIRE(actual_str == expected_str);
+					if (DEBUG) std::cout << actual_str << " ";
+				}
+				else {
+					if (DEBUG) std::cout << "NULL ";
+				}
+			}
+		}
+		if (DEBUG) std::cout << std::endl;
+	}
+}
+
+TEST_CASE("Join") {
+	const std::string csv_path_left = "tests/test_sets/left.csv";
+	const std::string csv_path_right = "tests/test_sets/right.csv";
+	const std::string csv_path_result = "tests/test_sets/result.csv";
+	std::vector<ColumnarTable> inputs;
+	inputs.emplace_back(Table::from_csv(infer_attributes_from_csv(csv_path_left), csv_path_left, NULL));
+	inputs.emplace_back(Table::from_csv(infer_attributes_from_csv(csv_path_right), csv_path_right, NULL));
+	ColumnarTable& left_table = inputs[0];
+	ColumnarTable& right_table = inputs[1];
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_table, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_table, 1);
+	REQUIRE(tables_match(left_table, left_index, inputs));
+	REQUIRE(tables_match(right_table, right_index, inputs));
+
+	ColumnarIndex result_index = left_join(left_index, right_index);
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+
+	ColumnarTable expected_table = Table::from_csv(infer_attributes_from_csv(csv_path_result), csv_path_result, NULL);
+	REQUIRE(equal_columnar_tables(expected_table, result_table));
 }

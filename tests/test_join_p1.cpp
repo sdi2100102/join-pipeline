@@ -883,8 +883,10 @@ TEST_CASE("value_t plan testing with empty results", "[valt-plan]") {
     MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
 
 
-	std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
-	std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
+	// std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
+	// std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
+    REQUIRE(result.num_rows == result_2.num_rows);
+    REQUIRE(result.columns.size() == result_2.columns.size());
 
 
 	REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
@@ -986,13 +988,14 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
     MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
 
 	for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
-		std::cout << "column: " << j << ", type: " << (result.columns[j].type == DataType::INT32 ? "int" : "str") << std::endl;
+		// std::cout << "column: " << j << ", type: " << (result.columns[j].type == DataType::INT32 ? "int" : "str") << std::endl;
+        REQUIRE(result.columns[j].type == result_2.columns[j].type);
 	}
 
 
 	// std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
 	// std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
-	// REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
+	REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
 	
 
     for (size_t i = 0; i < row_table_res.second.size(); i++) {
@@ -1004,21 +1007,21 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
                 if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
                     flag = true;
                     check++;
-                    std::cout << "null int / ";
+                    // std::cout << "null int / ";
                 }
-                else {
-                    std::cout << expected << " / ";
-                }
+                // else {
+                    // std::cout << expected << " / ";
+                // }
 
                 int32_t value;
                 if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
                     flag = true;
                     check++;
-                    std::cout << "null int | ";
+                    // std::cout << "null int | ";
                 }
-                else {
-                    std::cout << value << " | ";
-                }
+                // else {
+                    // std::cout << value << " | ";
+                // }
                 if (!flag) {
                     REQUIRE(value == expected);
                 } else {
@@ -1027,14 +1030,14 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
-                std::cout << expected << " / ";
+                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(row_table_res, i, j);
-                std::cout << value << " | ";
+                // std::cout << value << " | ";
                 REQUIRE(value == expected);
             }
         }
-        std::cout << std::endl;
+        // std::cout << std::endl;
     }
 
     std::cout << "test 11 done" << std::endl;
@@ -1064,118 +1067,48 @@ TEST_CASE("closer investigation of ref build right", "[valt-plan]") {
 	auto result = MyRowJoin::execute(plan, NULL);
 	auto result_2 = TestingEnv::execute(plan, NULL);
 
-	std::cout << "num rows: ref: " << result_2.num_rows << ", my: " << result.num_rows << std::endl;
-	std::cout << "num cols: ref: " << result_2.columns.size() << ", my: " << result.columns.size() << std::endl;
+	// std::cout << "num rows: ref: " << result_2.num_rows << ", my: " << result.num_rows << std::endl;
+	// std::cout << "num cols: ref: " << result_2.columns.size() << ", my: " << result.columns.size() << std::endl;
+    REQUIRE(result.num_rows == result_2.num_rows);
+    REQUIRE(result.columns.size() == result_2.columns.size());
 	for (size_t i = 0; i < 3; i++) {
-		std::cout << "type of col: " << i << " ref: " << (result_2.columns[i].type == DataType::INT32 ? "int" : "str") << ", my: " << (result.columns[i].type == DataType::INT32 ? "int" : "str") << std::endl;
-	}
+		// std::cout << "type of col: " << i << " ref: " << (result_2.columns[i].type == DataType::INT32 ? "int" : "str") << ", my: " << (result.columns[i].type == DataType::INT32 ? "int" : "str") << std::endl;
+        REQUIRE(result.columns[i].type == result_2.columns[i].type);
+    }
 
+    MyRowTable::RowTable res = MyRowTable::my_from_columnar(result);
+    MyRowTable::RowTable res2 = MyRowTable::my_from_columnar(result_2);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    // // left table
-	// const std::string csv_path_t1 = "tests/test_join_csvs/build_right/build_right_t1.csv";
-	// std::vector<struct Attribute> attributes_t1;
-	// attributes_t1.push_back({DataType::INT32, "col1"});
-	// attributes_t1.push_back({DataType::VARCHAR, "col2"});
-	// ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
-
-    // // right table
-	// const std::string csv_path_t2 = "tests/test_join_csvs/build_right/build_right_t2.csv";
-	// std::vector<struct Attribute> attributes_t2;
-	// attributes_t2.push_back({DataType::INT32, "col1"});
-	// attributes_t2.push_back({DataType::VARCHAR, "col2"});
-	// ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
-
-    // // initialize results output_attrs vector
-	// std::vector<std::tuple<size_t, DataType>>output_attrs;
-	// output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
-	// output_attrs.push_back({std::tuple<size_t, DataType>(1, DataType::VARCHAR)});
-    // output_attrs.push_back({std::tuple<size_t, DataType>(2, DataType::INT32)});
-	// output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
-
-
-    // Plan plan;
-    // plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
-    // plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
-    // // NOTE: i was unable to exclude columns here
-    // plan.new_join_node(false, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
-
-    // plan.inputs.emplace_back(std::move(column_table_t1));
-    // plan.inputs.emplace_back(std::move(column_table_t2));
-    // plan.root = 2;
-
-    // auto result = MyRowJoin::execute(plan, NULL);
-    // auto result_2 = TestingEnv::execute(plan, NULL);
-
-    // MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
-    // MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
-
-	// for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
-	// 	std::cout << "column: " << j << ", type: " << (result.columns[j].type == DataType::INT32 ? "int" : "str") << std::endl;
-	// }
-
-
-	// // std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
-	// // std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
-	// // REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
-	
-
-    // for (size_t i = 0; i < row_table_res.second.size(); i++) {
-    //     for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
-    //         if (j != 1 && j != 3) {
-    //             bool flag = false;
-    //             int check = 0;
-    //             int32_t expected;
-    //             if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
-    //                 flag = true;
-    //                 check++;
-    //                 std::cout << "null int / ";
-    //             }
-    //             else {
-    //                 std::cout << expected << " / ";
-    //             }
-
-    //             int32_t value;
-    //             if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
-    //                 flag = true;
-    //                 check++;
-    //                 std::cout << "null int | ";
-    //             }
-    //             else {
-    //                 std::cout << value << " | ";
-    //             }
-    //             if (!flag) {
-    //                 REQUIRE(value == expected);
+    // for (size_t i = 0; i < 6; i++) {
+    //     for (size_t j = 0; j < 3; j++) {
+    //         value_t val = res2.second[i][j];
+    //         if (is_varchar(val)) {
+    //             std::cout << MyRowTable::materialize_string(res2, i, j);
+    //         } else {
+    //             std::int32_t val;
+    //             if (MyRowTable::materialize_int32(res2, i, j, val)) {
+    //                 std::cout << val;
     //             } else {
-    //                 REQUIRE(check == 2);
+    //                 std::cout << "null int";
     //             }
     //         }
-    //         else {
-    //             std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
-    //             std::cout << expected << " / ";
-
-    //             std::string value = MyRowTable::materialize_string(row_table_res, i, j);
-    //             std::cout << value << " | ";
-    //             REQUIRE(value == expected);
+    //         std::cout << " / ";
+    //         val = res.second[i][j];
+    //         if (is_varchar(val)) {
+    //             std::cout << MyRowTable::materialize_string(res, i, j);
+    //         } else {
+    //             std::int32_t val;
+    //             if (MyRowTable::materialize_int32(res, i, j, val)) {
+    //                 std::cout << val;
+    //             } else {
+    //                 std::cout << "null int";
+    //             }
     //         }
+    //         std::cout << " | ";
     //     }
     //     std::cout << std::endl;
     // }
+
 
     std::cout << "test 12 done" << std::endl;
 }

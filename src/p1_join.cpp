@@ -132,17 +132,22 @@ namespace MyRowJoin {
 			// fill reference tables
             // std::vector<const ColumnarTable *> temp(output_attrs.size(), NULL);
             // std::cout << "going for ref columns fill" << std::endl; // failes right here, as expected
-            results.first = std::vector<const ColumnarTable*>(output_attrs.size(), NULL); // ref impl initializes inside the join algo, so i copy
-            if (results.second.size() != 0) {
-                auto& left_record = left.second[0]; // hoping left_record is fixed
-                for (auto [col_idx, _]: output_attrs) {
-                    if (col_idx < left_record.size()) {
-                        results.first[col_idx] = left.first[col_idx];
-                    } else {
-                        results.first[col_idx] = right.first[col_idx - left_record.size()];
-                    }
+            results.first.first = std::vector<const ColumnarTable*>(output_attrs.size(), NULL); // ref impl initializes inside the join algo, so i copy
+            results.first.second = std::vector<DataType>(output_attrs.size(), DataType::INT32);
+            // if (results.second.size() != 0) {
+                // auto& left_record = left.second[0]; // hoping left_record is fixed
+            size_t res_idx = 0;
+            for (auto [col_idx, _]: output_attrs) {
+                if (col_idx < left.first.first.size()) {
+                    results.first.first[res_idx] = left.first.first[col_idx]; // set column origin table (columnar) pointer [on header]
+                    results.first.second[res_idx] = left.first.second[col_idx]; // set column data type [on header]
+                } else {
+                    results.first.first[res_idx] = right.first.first[col_idx - left.first.first.size()];
+                    results.first.second[res_idx] = right.first.second[col_idx - left.first.first.size()];
                 }
+                res_idx++;
             }
+            // }
             // std::cout << "done with pointer header" << std::endl;
             // std::cout << "pointer header is: ";
             // for (size_t i = 0; i < output_attrs.size(); i++) {
@@ -153,6 +158,13 @@ namespace MyRowJoin {
             
         } // end build_left
         else { // build_right (same as build left, but reverse the pointers) (TODO: change this later to only one copy of the same code)
+            // for (size_t i = 0; i < 1; i++) {
+            //     std::cout << "from build right: left table type: " << (is_varchar(left.second[0][0]) ? "str" : "int") << std::endl;
+            // }
+            // for (size_t i = 0; i < 2; i++) {
+            //     std::cout << "right table type: " << (is_varchar(right.second[0][i]) ? "str" : "int") << std::endl;
+            // }
+            
             for (auto&& [idx, record]: right.second | views::enumerate) {
                 value_t val = record[right_col];
                 if (is_varchar(val)) {
@@ -189,27 +201,52 @@ namespace MyRowJoin {
                     auto& right_record = right.second[right_idx];
                     std::vector<value_t> new_record;
                     for (auto [col_idx, _]: output_attrs) {
-                        if (col_idx < right_record.size()) {
+                        if (col_idx < left_record.size()) {
                             new_record.emplace_back(left_record[col_idx]);
+
                         } else {
                             new_record.emplace_back(right_record[col_idx - left_record.size()]);
+                            // std::cout << "index is: " << col_idx - left_record.size() << std::endl;
+                            // if (is_varchar(right_record[col_idx - left_record.size()])) {
+                            //     std::cout << "str found and inserted" << std::endl;
+                            // }
                         }
                     }
+                    
+                    // std::cout << "result row: " ;
+                    // for (size_t i = 0; i < output_attrs.size(); i++) {
+                    //     value_t val = new_record[i];
+                    //     if (is_varchar(val)) {
+                    //         std::cout << "string, ";
+                    //     }
+                    //     else {
+                    //         std::cout << resolve_int32(val) << ", ";
+                    //     }
+                    // }
+                    // std::cout << std::endl;
+
                     results.second.emplace_back(new_record);
                 }
             }
 
-            results.first = std::vector<const ColumnarTable*>(output_attrs.size(), NULL); // ref impl initializes inside the join algo, so i copy
-			if (results.second.size() != 0) {
-                auto& left_record = left.second[0]; // hoping left_record is fixed
-                for (auto [col_idx, _]: output_attrs) {
-                    if (col_idx < left_record.size()) {
-                        results.first[col_idx] = left.first[col_idx];
-                    } else {
-                        results.first[col_idx] = right.first[col_idx - left_record.size()];
-                    }
+            results.first.first = std::vector<const ColumnarTable*>(output_attrs.size(), NULL); // ref impl initializes inside the join algo, so i copy
+            results.first.second = std::vector<DataType>(output_attrs.size(), DataType::INT32);
+            // if (results.second.size() != 0) {
+                // auto& left_record = left.second[0]; // hoping left_record is fixed
+            size_t res_idx = 0;
+            for (auto [col_idx, _]: output_attrs) {
+                // std::cout << "column index from header filler " << col_idx << std::endl;
+                if (col_idx < left.first.first.size()) {
+                    results.first.first[res_idx] = left.first.first[col_idx];
+                    results.first.second[res_idx] = left.first.second[col_idx];
+                } else {
+                    results.first.first[res_idx] = right.first.first[col_idx - left.first.first.size()];
+                    results.first.second[res_idx] = right.first.second[col_idx - left.first.first.size()];
                 }
+                // std::cout << "type of column: " << (results.first.second[col_idx] == DataType::INT32 ? "int" : "str") << std::endl;
+                res_idx++;
             }
+            // }
         }
         // std::cout << "exiting the join algo" << std::endl;
     }

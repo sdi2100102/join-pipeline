@@ -196,8 +196,8 @@ namespace Contest {
 // }
 
 ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
-    // return TestingEnv::execute(plan, context);
-    return MyRowJoin::execute(plan, context);
+    return TestingEnv::execute(plan, context);
+    // return MyRowJoin::execute(plan, context);
 }
 
 void* build_context() {

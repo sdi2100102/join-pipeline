@@ -130,7 +130,7 @@ void handle_varchar(const ColumnarTable &table, std::byte *page, size_t page_idx
 	}
 }
 
-std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> &row_table, size_t i, size_t j)
+std::string materialize_string(RowTable &row_table, size_t i, size_t j)
 {
 	// retrieve value_t
 	value_t val = row_table.second[i][j];
@@ -149,7 +149,7 @@ std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::
 		return empty;
 	}
 
-	const ColumnarTable *col_table = row_table.first[j]; // j is the column for our row-table
+	const ColumnarTable *col_table = row_table.first.first[j]; // j is the column for our row-table
 	auto &column = col_table->columns[column_idx]; // column_idx is for the ref (original) columnar table
 	// TODO: check types?
 
@@ -194,7 +194,7 @@ std::string materialize_string(std::pair<std::vector<const ColumnarTable*>,std::
 	}
 }
 
-bool materialize_int32(std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> &row_table, size_t i, size_t j, int32_t &value)
+bool materialize_int32(RowTable &row_table, size_t i, size_t j, int32_t &value)
 {
 	value_t val = row_table.second[i][j];
 	if (val.bits == VALTNAN.bits)
@@ -211,13 +211,15 @@ value_t valt_empty = make_varchar(0, 0, 0, 0);
 RowTable my_from_columnar(const ColumnarTable &table)
 {
 	namespace views = ranges::views;
-	std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> results(std::vector<const ColumnarTable*>(table.columns.size(), &table),std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(table.columns.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
+	std::pair<std::vector<const ColumnarTable*>,std::vector<DataType>> header (std::vector<const ColumnarTable*>(table.columns.size(), &table), std::vector<DataType>(table.columns.size(), DataType::INT32)); // row table header holds pointers to the source columnar, and data types for each column
+	RowTable results(header, std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(table.columns.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
 	std::vector<DataType> types(table.columns.size());
 
 	for (size_t column_idx = 0; column_idx < table.columns.size(); ++column_idx)
 	{
 		auto &column = table.columns[column_idx];
 		types[column_idx] = column.type;
+		results.first.second[column_idx] = column.type;
 		size_t row_idx = 0;
 		size_t page_idx = 0;
 		for (auto *page : column.pages | views::transform([](auto *page)
@@ -247,13 +249,15 @@ RowTable my_from_columnar(const ColumnarTable &table)
 
 RowTable my_copy_scan(const ColumnarTable &table, const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
 	namespace views = ranges::views;
-	std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>> results(std::vector<const ColumnarTable*>(output_attrs.size(), &table),std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(output_attrs.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
+	std::pair<std::vector<const ColumnarTable*>,std::vector<DataType>> header (std::vector<const ColumnarTable*>(output_attrs.size(), &table), std::vector<DataType>(output_attrs.size(), DataType::INT32));
+	RowTable results(header, std::vector<std::vector<value_t>>(table.num_rows, std::vector<value_t>(output_attrs.size(), valt_empty))); // changed (value_t{}) -> (valt_empty) to ensure correct null string handling
 	std::vector<DataType> types(table.columns.size());
 	
 	for (size_t column_idx = 0; column_idx < output_attrs.size(); ++column_idx) {
 		size_t in_col_idx = std::get<0>(output_attrs[column_idx]);
 		auto& column = table.columns[in_col_idx];
 		types[in_col_idx] = column.type;
+		results.first.second[column_idx] = column.type;
 		size_t row_idx = 0;
 		size_t page_idx = 0;
 		// std::cout << "on column: " << column_idx << ", column idx: " << in_col_idx << ", type: " << (column.type == DataType::INT32 ? "int" : (column.type == DataType::VARCHAR ? "string" : "unknown")) << std::endl;
@@ -273,6 +277,11 @@ RowTable my_copy_scan(const ColumnarTable &table, const std::vector<std::tuple<s
 		}
 	}
 
+	// std::cout << "my copy scan types: ";
+	// for (size_t column_idx = 0; column_idx < results.first.second.size(); column_idx++) {
+	// 	std::cout << (results.first.second[column_idx] == DataType::INT32 ? "int" : "str") << " | ";
+	// }
+	// std::cout << std::endl;
 	return results;
 }
 
@@ -290,7 +299,7 @@ std::string materialize_string_internal(RowTable &row_table, size_t j, value_t v
 		return empty;
 	}
 	
-	const ColumnarTable *col_table = row_table.first[j];
+	const ColumnarTable *col_table = row_table.first.first[j];
 	auto &column = col_table->columns[column_idx];
 
 	if (string_size > 8185)
@@ -336,19 +345,21 @@ ColumnarTable my_to_columnar(RowTable &row_table) {
 	namespace views = ranges::views;
 	// for (auto [col_idx, data_type]: )
 	if (ret.num_rows == 0) {
-		for (size_t i = 0; i < row_table.first.size(); i++) {
-			ret.columns.emplace_back(DataType::INT32); // TODO: check if this needs changing or i can just keep the dummy fill
+		for (size_t i = 0; i < row_table.first.second.size(); i++) {
+			ret.columns.emplace_back(row_table.first.second[i]);
 		}
 		return ret;
 	}
-	std::vector<value_t> types = row_table.second[0];
+	// std::vector<value_t> types = row_table.second[0];
+	std::vector<DataType> types = row_table.first.second;
 	for (auto [col_idx, val]: types | views::enumerate) {
-		std::cout << "id: " << col_idx << ", type: " << (is_varchar(val) ? "varchar" : "int32") << std::endl;
-		bool type = is_varchar(val);
-		ret.columns.emplace_back((type ? DataType::VARCHAR : DataType::INT32));
+		// std::cout << "id: " << col_idx << ", type: " << (val == DataType::VARCHAR ? "varchar" : "int32") << std::endl;
+		// bool type = is_varchar(val);
+		// ret.columns.emplace_back((type ? DataType::VARCHAR : DataType::INT32));
+		ret.columns.emplace_back(val);
 		auto& column = ret.columns.back();
-		if (!type) {
-		// case false: // int32
+		if (val == DataType::INT32) {
+		// case: // int32
 			// ret.columns.emplace_back(DataType::INT32);
 			// auto& column = ret.columns.back();
 
@@ -390,7 +401,7 @@ ColumnarTable my_to_columnar(RowTable &row_table) {
 			}
 		// break;
 		} else {
-		// case true: // varchar
+		// case: // varchar
 			// ret.columns.emplace_back(DataType::VARCHAR);
 			// auto& column = ret.columns.back();
 			uint16_t num_rows = 0;

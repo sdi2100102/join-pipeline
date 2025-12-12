@@ -129,6 +129,21 @@ ExecuteResult execute_impl(const Plan& plan, size_t node_idx);
                                                 right_record[col_idx - left_record.size()]);
                                         }
                                     }
+                                    
+                                    // std::cout << "result row: " ;
+                                    // for (size_t i = 0; i < output_attrs.size(); i++) {
+                                    //     // value_t val = new_record[i];
+                                    //     if (std::holds_alternative<std::string>(new_record[i])) {
+                                    //         std::cout << "string, ";
+                                    //     }
+                                    //     else {
+                                    //         // std::cout << resolve_int32(val) << ", ";
+                                    //         std::cout << "int, "; 
+                                    //     }
+                                    // }
+                                    // std::cout << std::endl;
+
+                                    
                                     results.emplace_back(std::move(new_record));
                                 }
                             }

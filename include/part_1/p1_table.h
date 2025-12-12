@@ -6,7 +6,7 @@
 #include "value_t.h"
 
 namespace MyRowTable {
-    using RowTable = std::pair<std::vector<const ColumnarTable*>,std::vector<std::vector<value_t>>>;
+    using RowTable = std::pair<std::pair<std::vector<const ColumnarTable*>,std::vector<DataType>>,std::vector<std::vector<value_t>>>;
     
     RowTable my_from_columnar(const ColumnarTable &table);
     RowTable my_copy_scan(const ColumnarTable &table, const std::vector<std::tuple<size_t, DataType>>& output_attrs);

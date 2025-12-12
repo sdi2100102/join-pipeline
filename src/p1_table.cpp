@@ -63,7 +63,7 @@ void update_value_t_varchar(value_t &v, uint16_t size)
 
 // note: one idea: initialize table to null strings (similar to variant)
 // hanldes (entire page? of) strings and inserts them to row-table
-void handle_varchar(const ColumnarTable &table, std::byte *page, size_t page_idx, size_t &row_idx, size_t &column_idx, std::vector<std::vector<value_t>> &results)
+void handle_varchar(const ColumnarTable &table, std::byte *page, size_t page_idx, size_t &row_idx, size_t &column_idx, size_t &val_t_col_idx, std::vector<std::vector<value_t>> &results)
 {
 	// std::cout << "varchar handler start" << std::endl;
 	auto num_rows = *reinterpret_cast<uint16_t *>(page);
@@ -78,7 +78,7 @@ void handle_varchar(const ColumnarTable &table, std::byte *page, size_t page_idx
 			throw std::runtime_error("row_idx");
 		}
 		// NEW IDEA: insert value_t with current info
-		value_t val_str = make_varchar(column_idx, page_idx, 4, num_chars);
+		value_t val_str = make_varchar(val_t_col_idx, page_idx, 4, num_chars);
 		results[row_idx++][column_idx] = val_str;
 	}
 	else if (num_rows == 0xfffe)
@@ -117,7 +117,7 @@ void handle_varchar(const ColumnarTable &table, std::byte *page, size_t page_idx
 				}
 				// insert to results[row_idx++][column_idx]
 				// i suppose we don't get overflow strings here
-				value_t val_str = make_varchar(column_idx, page_idx, save_offset, save_size);
+				value_t val_str = make_varchar(val_t_col_idx, page_idx, save_offset, save_size);
 				results[row_idx++][column_idx] = val_str;
 				// convert
 				// insert it
@@ -234,7 +234,7 @@ RowTable my_from_columnar(const ColumnarTable &table)
 			{
 				// handle this shit too
 				// std::cout << "calling varchar handler" << std::endl;
-				handle_varchar(table, page, page_idx, row_idx, column_idx, results.second);
+				handle_varchar(table, page, page_idx, row_idx, column_idx, column_idx, results.second);
 				break;
 			}
 			}
@@ -256,6 +256,7 @@ RowTable my_copy_scan(const ColumnarTable &table, const std::vector<std::tuple<s
 		types[in_col_idx] = column.type;
 		size_t row_idx = 0;
 		size_t page_idx = 0;
+		// std::cout << "on column: " << column_idx << ", column idx: " << in_col_idx << ", type: " << (column.type == DataType::INT32 ? "int" : (column.type == DataType::VARCHAR ? "string" : "unknown")) << std::endl;
 		for (auto *page : column.pages | views::transform([](auto *page)
 														  { return page->data; })) {
 			switch(column.type) {
@@ -264,7 +265,7 @@ RowTable my_copy_scan(const ColumnarTable &table, const std::vector<std::tuple<s
 				break;
 			}
 			case DataType::VARCHAR: {
-				handle_varchar(table, page, page_idx, row_idx, column_idx, results.second);
+				handle_varchar(table, page, page_idx, row_idx, column_idx, in_col_idx, results.second);
 				break;
 			}
 			}

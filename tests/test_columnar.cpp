@@ -348,6 +348,204 @@ TEST_CASE("Test copy scan function", "[copy_scan]") {
 	std::cout << "test 7.5 done (copy scan)" <<std::endl;
 }
 
+TEST_CASE("Test copy scan function 2", "[copy_scan]") {
+	const std::string csv_path = "tests/test_column_csvs/test_copy_exclude.csv";
+
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+
+	MyRowTable::RowTable my_row_table;
+	std::vector<std::tuple<size_t, DataType>> output_attrs;
+	output_attrs.push_back({0, DataType::INT32});
+	output_attrs.push_back({1, DataType::VARCHAR});
+	output_attrs.push_back({2, DataType::INT32});
+	output_attrs.push_back({3, DataType::VARCHAR});
+	// output_attrs.push_back({4, DataType::INT32});
+	my_row_table = MyRowTable::my_copy_scan(column_table, output_attrs);
+
+	auto row_table = Table::copy_scan(column_table, output_attrs);
+
+	for (size_t i = 0; i < my_row_table.second.size(); i++)
+	{
+		for (size_t j = 0; j < my_row_table.second[i].size(); j++)
+		{
+			if (j == 0 || j == 2)
+			{
+				int32_t value = std::get<int32_t>(row_table[i][j]);
+
+				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
+				// std::cout << my_value << " | ";
+
+				REQUIRE(my_value == value);
+			}
+			else
+			{
+				std::string val;
+				std::visit(
+					[&](const auto &value)
+					{
+						using T = std::decay_t<decltype(value)>;
+						if constexpr (std::is_same_v<T, std::string>)
+						{
+							return val.append(std::get<std::string>(row_table[i][j]));
+						}
+						else
+						{
+							return val;
+						}
+					},
+				row_table[i][j]);
+
+				std::string value = val;
+
+				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
+				// std::cout << my_value << " | ";
+
+				REQUIRE(my_value == value);
+			}
+		}
+		// std::cout << std::endl;
+	}
+
+	std::cout << "test 7.5.1 done (copy scan exclusion outer column)" <<std::endl;
+}
+
+TEST_CASE("Test copy scan function 3", "[copy_scan]") {
+	const std::string csv_path = "tests/test_column_csvs/test_copy_exclude.csv";
+
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+
+	MyRowTable::RowTable my_row_table;
+	std::vector<std::tuple<size_t, DataType>> output_attrs;
+	output_attrs.push_back({0, DataType::INT32});
+	output_attrs.push_back({1, DataType::VARCHAR});
+	// output_attrs.push_back({2, DataType::INT32});
+	output_attrs.push_back({4, DataType::INT32});
+	output_attrs.push_back({3, DataType::VARCHAR}); // might have a bug here?
+	my_row_table = MyRowTable::my_copy_scan(column_table, output_attrs);
+
+	auto row_table = Table::copy_scan(column_table, output_attrs);
+
+
+	for (size_t i = 0; i < my_row_table.second.size(); i++)
+	{
+		for (size_t j = 0; j < my_row_table.second[i].size(); j++)
+		{
+			if (std::get<1>(output_attrs[j]) == DataType::INT32)
+			{
+				int32_t value = std::get<int32_t>(row_table[i][j]);
+				// std::cout << value << " / ";
+
+				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
+				// std::cout << my_value << " | ";
+
+				REQUIRE(my_value == value);
+			}
+			else
+			{
+				std::string val;
+				std::visit(
+					[&](const auto &value)
+					{
+						using T = std::decay_t<decltype(value)>;
+						if constexpr (std::is_same_v<T, std::string>)
+						{
+							return val.append(std::get<std::string>(row_table[i][j]));
+						}
+						else
+						{
+							return val;
+						}
+					},
+				row_table[i][j]);
+
+				std::string value = val;
+				// std::cout << value << " / ";
+
+				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
+				// std::cout << my_value << " | ";
+
+				REQUIRE(my_value == value);
+			}
+		}
+		// std::cout << std::endl;
+	}
+
+	std::cout << "test 7.5.2 done (copy scan exclusion inner column)" <<std::endl;
+}
+
+TEST_CASE("Test copy scan function 4 (reverse output columns)", "[copy_scan]") {
+	const std::string csv_path = "tests/test_column_csvs/test_copy_exclude.csv";
+
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+
+	MyRowTable::RowTable my_row_table;
+	std::vector<std::tuple<size_t, DataType>> output_attrs;
+	output_attrs.push_back({0, DataType::INT32});
+	output_attrs.push_back({1, DataType::VARCHAR});
+	// output_attrs.push_back({2, DataType::INT32});
+	output_attrs.push_back({3, DataType::VARCHAR}); // might have a bug here?
+	output_attrs.push_back({4, DataType::INT32});
+	my_row_table = MyRowTable::my_copy_scan(column_table, output_attrs);
+
+	auto row_table = Table::copy_scan(column_table, output_attrs);
+
+
+	for (size_t i = 0; i < my_row_table.second.size(); i++)
+	{
+		for (size_t j = 0; j < output_attrs.size(); j++)
+		{
+			if (std::get<1>(output_attrs[j]) == DataType::INT32)
+			{
+				int32_t value = std::get<int32_t>(row_table[i][j]);
+				// std::cout << value << " / ";
+
+				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
+				// std::cout << my_value << " | ";
+
+				REQUIRE(my_value == value);
+			}
+			else
+			{
+				std::string val;
+				std::visit(
+					[&](const auto &value)
+					{
+						using T = std::decay_t<decltype(value)>;
+						if constexpr (std::is_same_v<T, std::string>)
+						{
+							return val.append(std::get<std::string>(row_table[i][j]));
+						}
+						else
+						{
+							return val;
+						}
+					},
+				row_table[i][j]);
+
+				std::string value = val;
+				// std::cout << value << " / ";
+
+				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
+				// std::cout << my_value << " | ";
+
+				REQUIRE(my_value == value);
+			}
+		}
+		// std::cout << std::endl;
+	}
+
+	std::cout << "test 7.5.3 done (copy scan exclusion and switch columns)" <<std::endl;
+}
+
 TEST_CASE("Test to columnar (int32 only)", "[to_columnar]") {
 	const std::string csv_path = "tests/test_to_col.csv";
 

@@ -78,9 +78,11 @@ namespace MyRowJoin {
                     continue; // ingore nulls
                 }
                 int32_t key = resolve_int32(val);
+                // std::cout << "looking for key: " << key << std::endl;
                 
                 auto itr = hash_table.find(key);
                 if (itr == hash_table.end()) {
+                    // std::cout << "key not found" << std::endl;
                     continue;
                 }
                 
@@ -123,6 +125,7 @@ namespace MyRowJoin {
                     // possibly outside this for loop
                 }
             }
+            // std::cout << "done with right table" << std::endl;
             // right table done
 
             // i am going to hope for this one
@@ -130,14 +133,17 @@ namespace MyRowJoin {
             // std::vector<const ColumnarTable *> temp(output_attrs.size(), NULL);
             // std::cout << "going for ref columns fill" << std::endl; // failes right here, as expected
             results.first = std::vector<const ColumnarTable*>(output_attrs.size(), NULL); // ref impl initializes inside the join algo, so i copy
-			auto& left_record = left.second[0]; // hoping left_record is fixed
-            for (auto [col_idx, _]: output_attrs) {
-                if (col_idx < left_record.size()) {
-                    results.first[col_idx] = left.first[col_idx];
-                } else {
-                    results.first[col_idx] = right.first[col_idx - left_record.size()];
+            if (results.second.size() != 0) {
+                auto& left_record = left.second[0]; // hoping left_record is fixed
+                for (auto [col_idx, _]: output_attrs) {
+                    if (col_idx < left_record.size()) {
+                        results.first[col_idx] = left.first[col_idx];
+                    } else {
+                        results.first[col_idx] = right.first[col_idx - left_record.size()];
+                    }
                 }
             }
+            // std::cout << "done with pointer header" << std::endl;
             // std::cout << "pointer header is: ";
             // for (size_t i = 0; i < output_attrs.size(); i++) {
             //     std::cout << results.first[i] << ", ";
@@ -152,6 +158,9 @@ namespace MyRowJoin {
                 if (is_varchar(val)) {
                     std::cout << "MAJOR ERROR: assumption of int32_t keys was false" << std::endl;
                 }
+                if (val.bits == VALTNAN.bits) {
+                    continue; // ingore nulls
+                }
                 int32_t key = resolve_int32(val);
                 auto itr = hash_table.find(key);
                 if (itr == hash_table.end()) {
@@ -165,6 +174,9 @@ namespace MyRowJoin {
                 value_t val = left_record[left_col];
                 if (is_varchar(val)) {
                     std::cout << "MAJOR ERROR2: assumption of int32_t keys was false" << std::endl;
+                }
+                if (val.bits == VALTNAN.bits) {
+                    continue; // ingore nulls
                 }
                 int32_t key = resolve_int32(val);
                 
@@ -188,15 +200,18 @@ namespace MyRowJoin {
             }
 
             results.first = std::vector<const ColumnarTable*>(output_attrs.size(), NULL); // ref impl initializes inside the join algo, so i copy
-			auto& left_record = left.second[0]; // hoping left_record is fixed
-            for (auto [col_idx, _]: output_attrs) {
-                if (col_idx < left_record.size()) {
-                    results.first[col_idx] = left.first[col_idx];
-                } else {
-                    results.first[col_idx] = right.first[col_idx - left_record.size()];
+			if (results.second.size() != 0) {
+                auto& left_record = left.second[0]; // hoping left_record is fixed
+                for (auto [col_idx, _]: output_attrs) {
+                    if (col_idx < left_record.size()) {
+                        results.first[col_idx] = left.first[col_idx];
+                    } else {
+                        results.first[col_idx] = right.first[col_idx - left_record.size()];
+                    }
                 }
             }
         }
+        // std::cout << "exiting the join algo" << std::endl;
     }
 
     

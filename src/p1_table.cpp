@@ -332,11 +332,18 @@ std::string materialize_string_internal(RowTable &row_table, size_t j, value_t v
 ColumnarTable my_to_columnar(RowTable &row_table) {
 	ColumnarTable ret;
 	ret.num_rows = row_table.second.size(); // number of rows
+	// std::cout << "number of rows: " << ret.num_rows << std::endl;
 	namespace views = ranges::views;
 	// for (auto [col_idx, data_type]: )
+	if (ret.num_rows == 0) {
+		for (size_t i = 0; i < row_table.first.size(); i++) {
+			ret.columns.emplace_back(DataType::INT32); // TODO: check if this needs changing or i can just keep the dummy fill
+		}
+		return ret;
+	}
 	std::vector<value_t> types = row_table.second[0];
 	for (auto [col_idx, val]: types | views::enumerate) {
-		// std::cout << "id: " << col_idx << ", type: " << (is_varchar(val) ? "varchar" : "int32") << std::endl;
+		std::cout << "id: " << col_idx << ", type: " << (is_varchar(val) ? "varchar" : "int32") << std::endl;
 		bool type = is_varchar(val);
 		ret.columns.emplace_back((type ? DataType::VARCHAR : DataType::INT32));
 		auto& column = ret.columns.back();

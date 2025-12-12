@@ -44,195 +44,7 @@
 
 #include "part_1/p1_join.h"
 #include "part_1/p1_table.h"
-
-// NOTE: TestingEnv holds a copy of the ref implementation execute
-// mainly to check our own implementation's results against the ref's
-namespace TestingEnv {
-
-using ExecuteResult = std::vector<std::vector<Data>>;
-
-ExecuteResult execute_impl(const Plan& plan, size_t node_idx);
-
-struct JoinAlgorithm {
-    bool                                             build_left;
-    ExecuteResult&                                   left;
-    ExecuteResult&                                   right;
-    ExecuteResult&                                   results;
-    size_t                                           left_col, right_col;
-    const std::vector<std::tuple<size_t, DataType>>& output_attrs;
-
-    template <class T>
-    auto run() {
-        namespace views = ranges::views;
-        MyHash<T, std::vector<size_t>> hash_table;
-        if (build_left) {
-            for (auto&& [idx, record]: left | views::enumerate) {
-                std::visit(
-                    [&hash_table, idx = idx](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                                hash_table.emplace(key, std::vector<size_t>(1, idx));
-                            } else {
-                                itr.second->push_back(idx);
-                            }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
-                        }
-                    },
-                    record[left_col]);
-            }
-            for (auto& right_record: right) {
-                std::visit(
-                    [&](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                                for (auto left_idx: *(itr.second)) { // DANGER
-                                    auto&             left_record = left[left_idx];
-                                    std::vector<Data> new_record;
-                                    new_record.reserve(output_attrs.size());
-                                    for (auto [col_idx, _]: output_attrs) {
-                                        if (col_idx < left_record.size()) {
-                                            new_record.emplace_back(left_record[col_idx]);
-                                        } else {
-                                            new_record.emplace_back(
-                                                right_record[col_idx - left_record.size()]);
-                                        }
-                                    }
-                                    results.emplace_back(std::move(new_record));
-                                }
-                            }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
-                        }
-                    },
-                    right_record[right_col]);
-            }
-        } else {
-            for (auto&& [idx, record]: right | views::enumerate) {
-                std::visit(
-                    [&hash_table, idx = idx](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr == hash_table.end()) {
-                                hash_table.emplace(key, std::vector<size_t>(1, idx));
-                            } else {
-                                itr.second->push_back(idx);
-                            }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
-                        }
-                    },
-                    record[right_col]);
-            }
-            for (auto& left_record: left) {
-                std::visit(
-                    [&](const auto& key) {
-                        using Tk = std::decay_t<decltype(key)>;
-                        if constexpr (std::is_same_v<Tk, T>) {
-                            if (auto itr = hash_table.find(key); itr != hash_table.end()) {
-                                for (auto right_idx: *(itr.second)) { // DANGER
-                                    auto&             right_record = right[right_idx];
-                                    std::vector<Data> new_record;
-                                    new_record.reserve(output_attrs.size());
-                                    for (auto [col_idx, _]: output_attrs) {
-                                        if (col_idx < left_record.size()) {
-                                            new_record.emplace_back(left_record[col_idx]);
-                                        } else {
-                                            new_record.emplace_back(
-                                                right_record[col_idx - left_record.size()]);
-                                        }
-                                    }
-                                    results.emplace_back(std::move(new_record));
-                                }
-                            }
-                        } else if constexpr (not std::is_same_v<Tk, std::monostate>) {
-                            throw std::runtime_error("wrong type of field");
-                        }
-                    },
-                    left_record[left_col]);
-            }
-        }
-    }
-};
-
-
-ExecuteResult execute_hash_join(const Plan&          plan,
-    const JoinNode&                                  join,
-    const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
-    auto                           left_idx    = join.left;
-    auto                           right_idx   = join.right;
-    auto&                          left_node   = plan.nodes[left_idx];
-    auto&                          right_node  = plan.nodes[right_idx];
-    auto&                          left_types  = left_node.output_attrs;
-    auto&                          right_types = right_node.output_attrs;
-    auto                           left        = execute_impl(plan, left_idx);
-    auto                           right       = execute_impl(plan, right_idx);
-    std::vector<std::vector<Data>> results;
-
-    JoinAlgorithm join_algorithm{.build_left = join.build_left,
-        .left                                = left,
-        .right                               = right,
-        .results                             = results,
-        .left_col                            = join.left_attr,
-        .right_col                           = join.right_attr,
-        .output_attrs                        = output_attrs};
-    if (join.build_left) {
-        switch (std::get<1>(left_types[join.left_attr])) {
-        case DataType::INT32:   join_algorithm.run<int32_t>(); break;
-        case DataType::INT64:   join_algorithm.run<int64_t>(); break;
-        case DataType::FP64:    join_algorithm.run<double>(); break;
-        case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
-        }
-    } else {
-        switch (std::get<1>(right_types[join.right_attr])) {
-        case DataType::INT32:   join_algorithm.run<int32_t>(); break;
-        case DataType::INT64:   join_algorithm.run<int64_t>(); break;
-        case DataType::FP64:    join_algorithm.run<double>(); break;
-        case DataType::VARCHAR: join_algorithm.run<std::string>(); break;
-        }
-    }
-
-    return results;
-}
-
-ExecuteResult execute_scan(const Plan&               plan,
-    const ScanNode&                                  scan,
-    const std::vector<std::tuple<size_t, DataType>>& output_attrs) {
-    auto                           table_id = scan.base_table_id;
-    auto&                          input    = plan.inputs[table_id];
-    return Table::copy_scan(input, output_attrs);
-}
-
-ExecuteResult execute_impl(const Plan& plan, size_t node_idx) {
-    auto& node = plan.nodes[node_idx];
-    return std::visit(
-        [&](const auto& value) {
-            using T = std::decay_t<decltype(value)>;
-            if constexpr (std::is_same_v<T, JoinNode>) {
-                return execute_hash_join(plan, value, node.output_attrs);
-            } else {
-                return execute_scan(plan, value, node.output_attrs);
-            }
-        },
-        node.data);
-}
-
-ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
-    namespace views = ranges::views;
-    auto ret        = execute_impl(plan, plan.root);
-    auto ret_types  = plan.nodes[plan.root].output_attrs
-                   | views::transform([](const auto& v) { return std::get<1>(v); })
-                   | ranges::to<std::vector<DataType>>();
-    Table table{std::move(ret), std::move(ret_types)};
-    return table.to_columnar();
-}
-
-}
-
-
-
+#include "part_1/test_env.h"
 
 
 TEST_CASE("reference implementation join", "[ref_join]") {
@@ -984,6 +796,214 @@ TEST_CASE("value_t plan testing with null key", "[valt-plan]") {
                 if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
                     flag = true;
                     check++;
+                    // std::cout << "null int / ";
+                }
+                else {
+                    // std::cout << expected << " / ";
+                }
+
+                int32_t value;
+                if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
+                    flag = true;
+                    check++;
+                    // std::cout << "null int | ";
+                }
+                // else {
+                //     std::cout << value << " | ";
+                // }
+                if (!flag) {
+                    REQUIRE(value == expected);
+                } else {
+                    REQUIRE(check == 2);
+                }
+            }
+            else {
+                std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
+                // std::cout << expected << " / ";
+
+                std::string value = MyRowTable::materialize_string(row_table_res, i, j);
+                // std::cout << value << " | ";
+                REQUIRE(value == expected);
+            }
+        }
+        // std::cout << std::endl;
+    }
+
+    std::cout << "test 9 done" << std::endl;
+}
+
+TEST_CASE("value_t plan testing with empty results", "[valt-plan]") {
+
+    // left table
+	const std::string csv_path_t1 = "tests/test_join_csvs/empty_res/empty_res_t1.csv";
+	std::vector<struct Attribute> attributes_t1;
+	attributes_t1.push_back({DataType::INT32, "col1"});
+	attributes_t1.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
+
+    // right table
+	const std::string csv_path_t2 = "tests/test_join_csvs/empty_res/empty_res_t2.csv";
+	std::vector<struct Attribute> attributes_t2;
+	attributes_t2.push_back({DataType::INT32, "col1"});
+	attributes_t2.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
+
+    // // expected results table
+    // const std::string csv_path_res = "tests/test_join_csvs/depts/depts_res.csv";
+	// std::vector<struct Attribute> attributes_res;
+	// attributes_res.push_back({DataType::VARCHAR, "col1"});
+	// attributes_res.push_back({DataType::INT32, "col2"});
+	// attributes_res.push_back({DataType::VARCHAR, "col3"});
+	// ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
+	// MyRowTable::RowTable expected_table = MyRowTable::my_from_columnar(column_table_res);
+
+
+    // initialize results output_attrs vector
+	std::vector<std::tuple<size_t, DataType>>output_attrs;
+	output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
+	output_attrs.push_back({std::tuple<size_t, DataType>(1, DataType::VARCHAR)});
+    output_attrs.push_back({std::tuple<size_t, DataType>(2, DataType::INT32)});
+	output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
+
+
+    Plan plan;
+    plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    // NOTE: i was unable to exclude columns here
+    plan.new_join_node(true, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
+
+    plan.inputs.emplace_back(std::move(column_table_t1));
+    plan.inputs.emplace_back(std::move(column_table_t2));
+    plan.root = 2;
+
+    auto result = MyRowJoin::execute(plan, NULL);
+    auto result_2 = TestingEnv::execute(plan, NULL);
+
+    MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
+    MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
+
+
+	std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
+	std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
+
+
+	REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
+	
+
+    for (size_t i = 0; i < row_table_res.second.size(); i++) {
+        for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
+            if (j != 1 && j != 3) {
+                bool flag = false;
+                int check = 0;
+                int32_t expected;
+                if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
+                    flag = true;
+                    check++;
+                    // std::cout << "null int / ";
+                }
+                // else {
+                    // std::cout << expected << " / ";
+                // }
+
+                int32_t value;
+                if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
+                    flag = true;
+                    check++;
+                    // std::cout << "null int | ";
+                }
+                // else {
+                    // std::cout << value << " | ";
+                // }
+                if (!flag) {
+                    REQUIRE(value == expected);
+                } else {
+                    REQUIRE(check == 2);
+                }
+            }
+            else {
+                std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
+                // std::cout << expected << " / ";
+
+                std::string value = MyRowTable::materialize_string(row_table_res, i, j);
+                // std::cout << value << " | ";
+                REQUIRE(value == expected);
+            }
+        }
+        // std::cout << std::endl;
+    }
+
+    std::cout << "test 10 done" << std::endl;
+}
+
+TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
+
+    // left table
+	const std::string csv_path_t1 = "tests/test_join_csvs/build_right/build_right_t1.csv";
+	std::vector<struct Attribute> attributes_t1;
+	attributes_t1.push_back({DataType::INT32, "col1"});
+	attributes_t1.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
+
+    // right table
+	const std::string csv_path_t2 = "tests/test_join_csvs/build_right/build_right_t2.csv";
+	std::vector<struct Attribute> attributes_t2;
+	attributes_t2.push_back({DataType::INT32, "col1"});
+	attributes_t2.push_back({DataType::VARCHAR, "col2"});
+	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
+
+    // // expected results table
+    // const std::string csv_path_res = "tests/test_join_csvs/depts/depts_res.csv";
+	// std::vector<struct Attribute> attributes_res;
+	// attributes_res.push_back({DataType::VARCHAR, "col1"});
+	// attributes_res.push_back({DataType::INT32, "col2"});
+	// attributes_res.push_back({DataType::VARCHAR, "col3"});
+	// ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
+	// MyRowTable::RowTable expected_table = MyRowTable::my_from_columnar(column_table_res);
+
+
+    // initialize results output_attrs vector
+	std::vector<std::tuple<size_t, DataType>>output_attrs;
+	output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
+	output_attrs.push_back({std::tuple<size_t, DataType>(1, DataType::VARCHAR)});
+    output_attrs.push_back({std::tuple<size_t, DataType>(2, DataType::INT32)});
+	output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
+
+
+    Plan plan;
+    plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    // NOTE: i was unable to exclude columns here
+    plan.new_join_node(false, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
+
+    plan.inputs.emplace_back(std::move(column_table_t1));
+    plan.inputs.emplace_back(std::move(column_table_t2));
+    plan.root = 2;
+
+    auto result = MyRowJoin::execute(plan, NULL);
+    auto result_2 = TestingEnv::execute(plan, NULL);
+
+    MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
+    MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
+
+	for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
+		std::cout << "column: " << j << ", type: " << (result.columns[j].type == DataType::INT32 ? "int" : "str") << std::endl;
+	}
+
+
+	// std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
+	// std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
+	// REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
+	
+
+    for (size_t i = 0; i < row_table_res.second.size(); i++) {
+        for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
+            if (j != 1 && j != 3) {
+                bool flag = false;
+                int check = 0;
+                int32_t expected;
+                if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
+                    flag = true;
+                    check++;
                     std::cout << "null int / ";
                 }
                 else {
@@ -999,11 +1019,11 @@ TEST_CASE("value_t plan testing with null key", "[valt-plan]") {
                 else {
                     std::cout << value << " | ";
                 }
-                // if (!flag) {
-                //     REQUIRE(value == expected);
-                // } else {
-                //     REQUIRE(check == 2);
-                // }
+                if (!flag) {
+                    REQUIRE(value == expected);
+                } else {
+                    REQUIRE(check == 2);
+                }
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
@@ -1011,14 +1031,155 @@ TEST_CASE("value_t plan testing with null key", "[valt-plan]") {
 
                 std::string value = MyRowTable::materialize_string(row_table_res, i, j);
                 std::cout << value << " | ";
-                // REQUIRE(value == expected);
+                REQUIRE(value == expected);
             }
         }
         std::cout << std::endl;
     }
 
-    std::cout << "test 9 done" << std::endl;
+    std::cout << "test 11 done" << std::endl;
 }
+
+TEST_CASE("closer investigation of ref build right", "[valt-plan]") {
+	Plan plan;
+    plan.new_scan_node(0, {{0, DataType::INT32}});
+    plan.new_scan_node(1, {{1, DataType::VARCHAR}, {0, DataType::INT32}});
+    plan.new_join_node(false, 0, 1, 0, 1, {{0, DataType::INT32}, {2, DataType::INT32}, {1, DataType::VARCHAR}});
+    using namespace std::string_literals;
+    std::vector<std::vector<Data>> data1{
+        {1               , "xxx"s,},
+        {1               , "yyy"s,},
+        {std::monostate{}, "zzz"s,},
+        {2               , "uuu"s,},
+        {3               , "vvv"s,},
+    };
+    std::vector<DataType> types{DataType::INT32, DataType::VARCHAR};
+    Table table1(std::move(data1), std::move(types));
+    ColumnarTable input1 = table1.to_columnar();
+    ColumnarTable input2 = table1.to_columnar();
+    plan.inputs.emplace_back(std::move(input1));
+    plan.inputs.emplace_back(std::move(input2));
+    plan.root = 2;
+
+	auto result = MyRowJoin::execute(plan, NULL);
+	auto result_2 = TestingEnv::execute(plan, NULL);
+
+	std::cout << "num rows: ref: " << result_2.num_rows << ", my: " << result.num_rows << std::endl;
+	std::cout << "num cols: ref: " << result_2.columns.size() << ", my: " << result.columns.size() << std::endl;
+	for (size_t i = 0; i < 3; i++) {
+		std::cout << "type of col: " << i << " ref: " << (result_2.columns[i].type == DataType::INT32 ? "int" : "str") << ", my: " << (result.columns[i].type == DataType::INT32 ? "int" : "str") << std::endl;
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    // // left table
+	// const std::string csv_path_t1 = "tests/test_join_csvs/build_right/build_right_t1.csv";
+	// std::vector<struct Attribute> attributes_t1;
+	// attributes_t1.push_back({DataType::INT32, "col1"});
+	// attributes_t1.push_back({DataType::VARCHAR, "col2"});
+	// ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
+
+    // // right table
+	// const std::string csv_path_t2 = "tests/test_join_csvs/build_right/build_right_t2.csv";
+	// std::vector<struct Attribute> attributes_t2;
+	// attributes_t2.push_back({DataType::INT32, "col1"});
+	// attributes_t2.push_back({DataType::VARCHAR, "col2"});
+	// ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
+
+    // // initialize results output_attrs vector
+	// std::vector<std::tuple<size_t, DataType>>output_attrs;
+	// output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
+	// output_attrs.push_back({std::tuple<size_t, DataType>(1, DataType::VARCHAR)});
+    // output_attrs.push_back({std::tuple<size_t, DataType>(2, DataType::INT32)});
+	// output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
+
+
+    // Plan plan;
+    // plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    // plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
+    // // NOTE: i was unable to exclude columns here
+    // plan.new_join_node(false, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
+
+    // plan.inputs.emplace_back(std::move(column_table_t1));
+    // plan.inputs.emplace_back(std::move(column_table_t2));
+    // plan.root = 2;
+
+    // auto result = MyRowJoin::execute(plan, NULL);
+    // auto result_2 = TestingEnv::execute(plan, NULL);
+
+    // MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
+    // MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
+
+	// for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
+	// 	std::cout << "column: " << j << ", type: " << (result.columns[j].type == DataType::INT32 ? "int" : "str") << std::endl;
+	// }
+
+
+	// // std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
+	// // std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
+	// // REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
+	
+
+    // for (size_t i = 0; i < row_table_res.second.size(); i++) {
+    //     for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
+    //         if (j != 1 && j != 3) {
+    //             bool flag = false;
+    //             int check = 0;
+    //             int32_t expected;
+    //             if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
+    //                 flag = true;
+    //                 check++;
+    //                 std::cout << "null int / ";
+    //             }
+    //             else {
+    //                 std::cout << expected << " / ";
+    //             }
+
+    //             int32_t value;
+    //             if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
+    //                 flag = true;
+    //                 check++;
+    //                 std::cout << "null int | ";
+    //             }
+    //             else {
+    //                 std::cout << value << " | ";
+    //             }
+    //             if (!flag) {
+    //                 REQUIRE(value == expected);
+    //             } else {
+    //                 REQUIRE(check == 2);
+    //             }
+    //         }
+    //         else {
+    //             std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
+    //             std::cout << expected << " / ";
+
+    //             std::string value = MyRowTable::materialize_string(row_table_res, i, j);
+    //             std::cout << value << " | ";
+    //             REQUIRE(value == expected);
+    //         }
+    //     }
+    //     std::cout << std::endl;
+    // }
+
+    std::cout << "test 12 done" << std::endl;
+}
+
 
 // // TODO: figure out the below (outer) joins
 // TEST_CASE("reference implementation uneven left join", "[ref_join]") {

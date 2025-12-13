@@ -37,6 +37,5 @@ struct ColumnarIndex {
 	std::vector<value_t> get_row(size_t row_idx) const;  // TODO: remove
 };
 
-ColumnarIndex left_join(const ColumnarIndex& left, const ColumnarIndex& right);
 void emplace_ref_vector(ColumnarIndex& index, const std::vector<value_t>& ref_vector, size_t col_idx); // TODO: remove
 

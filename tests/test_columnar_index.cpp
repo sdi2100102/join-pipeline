@@ -18,9 +18,10 @@
 #include <csv_parser.h>
 #include <inner_column.h>
 #include <plan.h>
+#include <optional>
 #include "index.h"
 #include "value.h"
-#include <optional>
+#include "index_join.h"
 
 #define DEBUG false
 
@@ -65,11 +66,12 @@ std::vector<struct Attribute> infer_attributes_from_csv(const std::string& csv_p
 	return attributes;
 }
 
-static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
-	auto byte_idx = idx / 8;
-	auto bit = idx % 8;
-	return bitmap[byte_idx] & (1u << bit);
-}
+// TODO: revert
+// static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
+// 	auto byte_idx = idx / 8;
+// 	auto bit = idx % 8;
+// 	return bitmap[byte_idx] & (1u << bit);
+// }
 
 static void dump_index(const ColumnarIndex& index) {
 	std::vector<std::vector<std::optional<value_t>>> cols;
@@ -622,9 +624,36 @@ TEST_CASE("Join") {
 	REQUIRE(tables_match(left_table, left_index, inputs));
 	REQUIRE(tables_match(right_table, right_index, inputs));
 
-	ColumnarIndex result_index = left_join(left_index, right_index);
+	Attributes output_attrs;
+	size_t col_idx = 0;
+	for (auto column : left_index.columns)
+		output_attrs.emplace_back(col_idx++, column.type);
+	for (auto column : right_index.columns)
+		output_attrs.emplace_back(col_idx++, column.type);
+
+	ColumnarIndex result_index;
+	IndexJoin index_join{
+		.build_left = true,
+		.left = left_index,
+		.right = right_index,
+		.results = result_index,
+		.left_col = 0,
+		.right_col = 0,
+		.output_attrs = output_attrs
+	};
+
+	index_join.run();
 	ColumnarTable result_table = result_index.to_columnar(inputs);
 
+	dump_index(result_index);
+	std::cout << "Dump Result Table\n";
+	Table row_table = Table::from_columnar(result_table);
+	row_table.print(row_table.table());
+
 	ColumnarTable expected_table = Table::from_csv(infer_attributes_from_csv(csv_path_result), csv_path_result, NULL);
+	std::cout << "Dump Expected Table\n";
+	Table expected_row_table = Table::from_columnar(expected_table);
+	expected_row_table.print(expected_row_table.table());
+
 	REQUIRE(equal_columnar_tables(expected_table, result_table));
 }

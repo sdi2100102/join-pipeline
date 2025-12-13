@@ -12,7 +12,6 @@
 #include <limits>
 #include <statement.h>
 #include "value.h"
-#include "hash/STLHash.hpp" // TODO: change to mapping
 
 #define DEBUG false
 
@@ -507,88 +506,4 @@ std::vector<value_t> ColumnarIndex::get_row(size_t row_idx) const {
 		result.push_back(value);
 	}
 	return result;
-}
-
-ColumnarIndex left_join(const ColumnarIndex& left, const ColumnarIndex& right) {
-
-	using Record = std::vector<value_t>;
-
-	const ColumnarIndex& build_index = left;
-	const ColumnarIndex& probe_index = right;
-
-	MyHash<int32_t, std::vector<size_t>> hash_table;
-	size_t join_column_idx = 0;
-	const IndexColumn& build_column = build_index.columns[join_column_idx];
-	std::vector<int32_t> placed_values;
-	size_t row_idx = 0;
-	namespace views = ranges::views;
-	for (auto* page : build_column.pages | views::transform([](auto* page) { return page->data; })) {
-		auto  page_num_rows = *reinterpret_cast<uint16_t*>(page);
-		auto* data_begin = reinterpret_cast<value_t*>(page + 4);
-		auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (page_num_rows + 7) / 8);
-		uint16_t data_idx = 0;
-		for (uint16_t i = 0; i < page_num_rows; ++i) {
-			if (get_bitmap(bitmap, i)) {
-				auto ref = data_begin[data_idx++];
-				if (is_varchar(ref))
-					throw std::runtime_error("Illegal join on VARCHAR column");
-				auto value = resolve_int32(ref);
-				if (auto itr = hash_table.find(value); itr == hash_table.end()) {
-					hash_table.emplace(value, std::vector<size_t>(1, row_idx));
-					placed_values.push_back(value);
-				}
-				else
-					itr.second->push_back(row_idx);
-			}
-			row_idx++;
-		}
-	}
-
-	for (auto value : placed_values) {
-		auto pair = hash_table.find(value);
-		auto rows = *pair.second;
-		std::cout << "Value: " << value << " Rows:";
-		for (auto row_idx : rows) {
-			std::cout << " " << row_idx;
-		}
-		std::cout << std::endl;
-	}
-
-	const IndexColumn& probe_column = probe_index.columns[join_column_idx];
-	size_t probe_row_idx = 0;
-	namespace views = ranges::views;
-	for (auto* page : probe_column.pages | views::transform([](auto* page) { return page->data; })) {
-		auto  page_num_rows = *reinterpret_cast<uint16_t*>(page);
-		auto* data_begin = reinterpret_cast<value_t*>(page + 4);
-		auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (page_num_rows + 7) / 8);
-		uint16_t data_idx = 0;
-		for (uint16_t i = 0; i < page_num_rows; ++i) {
-			if (get_bitmap(bitmap, i)) {
-				auto ref = data_begin[data_idx++];
-				if (is_varchar(ref))
-					throw std::runtime_error("Illegal join on VARCHAR column");
-				auto value = resolve_int32(ref);
-				if (auto pair = hash_table.find(value); pair != hash_table.end()) {
-					auto matched_rows = *pair.second;
-					for (auto matched_row_idx : matched_rows) {
-						std::cout << "Match: build_row=" << matched_row_idx << " probe_row=" << probe_row_idx << std::endl;
-						Record build_record = build_index.get_row(matched_row_idx);
-						Record probe_record = probe_index.get_row(probe_row_idx);
-						Record result_record;
-						result_record = build_record;
-						result_record.insert(result_record.end(), probe_record.begin(), probe_record.end());
-
-						for (auto value : result_record) {
-							std::cout << resolve_int32(value) << " ";
-						}
-						std::cout << std::endl;
-					}
-				}
-			}
-			probe_row_idx++;
-		}
-	}
-
-	ColumnarIndex temp;
-	return temp;
 }

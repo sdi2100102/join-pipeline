@@ -7,6 +7,8 @@
 #include <iostream>
 #include "hash/STLHash.hpp" // TODO: change to mapping
 
+#define DEBUG false
+
 using Attributes = std::vector<std::tuple<size_t, DataType>>;
 using Record = std::vector<value_t>;
 
@@ -43,7 +45,8 @@ struct IndexJoin {
 	const Attributes& output_attrs;
 
 	void emplace_match(size_t left_row, size_t right_row) {
-		for (auto [col_idx, type] : output_attrs) {
+		for (size_t attr_idx = 0; attr_idx < output_attrs.size(); ++attr_idx) {
+			auto [col_idx, type] = output_attrs[attr_idx];
 
 			const IndexColumn& column = col_idx < left.columns.size()
 				? left.columns[col_idx]
@@ -85,7 +88,7 @@ struct IndexJoin {
 			}
 
 			/* Insert match to results */
-			auto& result_column = results.columns[col_idx];
+			auto& result_column = results.columns[attr_idx];
 			std::byte* page;
 			uint16_t num_rows;
 			uint16_t num_non_null;
@@ -119,7 +122,7 @@ struct IndexJoin {
 				}
 			}
 
-			std::cout << "col_idx=" << col_idx << " num_rows=" << num_rows
+			if (DEBUG) std::cout << "col_idx=" << col_idx << " num_rows=" << num_rows
 				<< " num_non_null=" << num_non_null << " bitmap=[";
 
 			if (value != VALNAN) {
@@ -131,10 +134,11 @@ struct IndexJoin {
 			}
 			num_rows++;
 
-			for (uint16_t i = 0; i < bitmap.size(); ++i) {
-				std::cout << std::bitset<8>(bitmap[i]);
-			}
-			std::cout << "] value=" << resolve_int32(value) << std::endl;
+			if (DEBUG)
+				for (uint16_t i = 0; i < bitmap.size(); ++i) {
+					std::cout << std::bitset<8>(bitmap[i]);
+				}
+			if (DEBUG) std::cout << "] value=" << resolve_int32(value) << std::endl;
 
 			*reinterpret_cast<uint16_t*>(page) = num_rows;
 			*reinterpret_cast<uint16_t*>(page + 2) = static_cast<uint16_t>(num_non_null);
@@ -146,10 +150,8 @@ struct IndexJoin {
 	// TODO: move to source file
 	auto run() {
 
-		for (auto column : left.columns)
-			results.columns.emplace_back(column.type);
-		for (auto column : right.columns)
-			results.columns.emplace_back(column.type);
+		for (auto [col_idx, type] : output_attrs)
+			results.columns.emplace_back(type);
 		results.num_rows = 0;
 
 		const ColumnarIndex& build_index = build_left ? left : right;
@@ -184,7 +186,7 @@ struct IndexJoin {
 			}
 		}
 
-		for (auto value : placed_values) {
+		if (DEBUG) for (auto value : placed_values) {
 			auto pair = hash_table.find(value);
 			auto rows = *pair.second;
 			std::cout << "Hash | Value: " << value << " Rows:";
@@ -211,7 +213,7 @@ struct IndexJoin {
 					if (auto pair = hash_table.find(value); pair != hash_table.end()) {
 						auto matched_rows = *pair.second;
 						for (auto build_row_idx : matched_rows) {
-							std::cout << "Match: build_row=" << build_row_idx << " probe_row=" << probe_row_idx << std::endl;
+							if (DEBUG) std::cout << "Match: build_row=" << build_row_idx << " probe_row=" << probe_row_idx << std::endl;
 							if (build_left)
 								emplace_match(build_row_idx, probe_row_idx);
 							else

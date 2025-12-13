@@ -626,9 +626,9 @@ TEST_CASE("Join") {
 
 	Attributes output_attrs;
 	size_t col_idx = 0;
-	for (auto column : left_index.columns)
+	for (const auto& column : left_index.columns)
 		output_attrs.emplace_back(col_idx++, column.type);
-	for (auto column : right_index.columns)
+	for (const auto& column : right_index.columns)
 		output_attrs.emplace_back(col_idx++, column.type);
 
 	ColumnarIndex result_index;
@@ -645,15 +645,355 @@ TEST_CASE("Join") {
 	index_join.run();
 	ColumnarTable result_table = result_index.to_columnar(inputs);
 
-	dump_index(result_index);
-	std::cout << "Dump Result Table\n";
-	Table row_table = Table::from_columnar(result_table);
-	row_table.print(row_table.table());
-
+	if (DEBUG) {
+		dump_index(result_index);
+		std::cout << "Dump Result Table\n";
+		Table row_table = Table::from_columnar(result_table);
+		row_table.print(row_table.table());
+	}
 	ColumnarTable expected_table = Table::from_csv(infer_attributes_from_csv(csv_path_result), csv_path_result, NULL);
-	std::cout << "Dump Expected Table\n";
-	Table expected_row_table = Table::from_columnar(expected_table);
-	expected_row_table.print(expected_row_table.table());
+	if (DEBUG) {
+		std::cout << "Dump Expected Table\n";
+		Table expected_row_table = Table::from_columnar(expected_table);
+		expected_row_table.print(expected_row_table.table());
+	}
 
 	REQUIRE(equal_columnar_tables(expected_table, result_table));
+}
+
+TEST_CASE("IndexJoin - Simple join") {
+	std::vector<std::vector<Data>> data{ {1,}, {2,}, {3,} };
+	std::vector<DataType> types{ DataType::INT32 };
+	Table t(data, types);
+	ColumnarTable left_col = t.to_columnar();
+	ColumnarTable right_col = t.to_columnar();
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	Attributes output_attrs = { {0, DataType::INT32}, {1, DataType::INT32} };
+	ColumnarIndex result_index;
+	IndexJoin join{ true, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 3);
+	auto row_table = Table::from_columnar(result_table);
+	auto& rows = row_table.table();
+	std::sort(rows.begin(), rows.end());
+	REQUIRE(rows == std::vector<std::vector<Data>>{ {1, 1, }, { 2,2, }, { 3,3, } });
+}
+
+TEST_CASE("IndexJoin - 3-way join") {
+	using namespace std::string_literals;
+	std::vector<std::vector<Data>> data1{ {1,"a"s}, {2,"b"s}, {3,"c"s} };
+	std::vector<std::vector<Data>> data2{ {1,"x"s}, {2,"y"s} };
+	std::vector<std::vector<Data>> data3{ {1,"u"s}, {2,"v"s}, {3,"w"s} };
+	std::vector<DataType> types{ DataType::INT32, DataType::VARCHAR };
+	Table t1(data1, types), t2(data2, types), t3(data3, types);
+	ColumnarTable c1 = t1.to_columnar();
+	ColumnarTable c2 = t2.to_columnar();
+	ColumnarTable c3 = t3.to_columnar();
+	ColumnarIndex i1 = ColumnarIndex::from_columnar(c1, 0);
+	ColumnarIndex i2 = ColumnarIndex::from_columnar(c2, 1);
+	ColumnarIndex i3 = ColumnarIndex::from_columnar(c3, 2);
+
+	Attributes out12;
+	out12.emplace_back(0, DataType::INT32);
+	out12.emplace_back(1, DataType::VARCHAR);
+	ColumnarIndex r12;
+	IndexJoin j12{ false, i1, i2, r12, 0, 0, out12 };
+	j12.run();
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(c1));
+	inputs.push_back(std::move(c2));
+	inputs.push_back(std::move(c3));
+	ColumnarTable c12 = r12.to_columnar(inputs);
+
+	if (DEBUG) {
+		dump_index(r12);
+		std::cout << "Dump Result Table\n";
+		Table row_table = Table::from_columnar(c12);
+		row_table.print(row_table.table());
+	}
+
+	REQUIRE(c12.num_rows == 2);
+	REQUIRE(c12.columns.size() == 2);
+	REQUIRE(c12.columns[0].type == DataType::INT32);
+	REQUIRE(c12.columns[1].type == DataType::VARCHAR);
+	auto rows12 = Table::from_columnar(c12).table();
+	std::sort(rows12.begin(), rows12.end());
+	REQUIRE(rows12 == std::vector<std::vector<Data>>{
+		{1, "a"s},
+		{ 2,"b"s },
+	});
+
+	Attributes out123;
+	out123.emplace_back(0, DataType::INT32);
+	out123.emplace_back(1, DataType::VARCHAR);
+	out123.emplace_back(3, DataType::VARCHAR);
+	ColumnarIndex r123;
+	IndexJoin j123{ false, r12, i3, r123, 0, 0, out123 };
+	j123.run();
+
+	ColumnarTable result_table = r123.to_columnar(inputs);
+
+	if (DEBUG) {
+		dump_index(r123);
+		std::cout << "Dump Result Table\n";
+		Table row_table = Table::from_columnar(result_table);
+		row_table.print(row_table.table());
+	}
+	REQUIRE(result_table.num_rows == 2);
+	REQUIRE(result_table.columns.size() == 3);
+	REQUIRE(result_table.columns[0].type == DataType::INT32);
+	REQUIRE(result_table.columns[1].type == DataType::VARCHAR);
+	REQUIRE(result_table.columns[2].type == DataType::VARCHAR);
+	auto rows123 = Table::from_columnar(result_table).table();
+	std::sort(rows123.begin(), rows123.end());
+	REQUIRE(rows123 == std::vector<std::vector<Data>>{
+		{1, "a"s, "u"s},
+		{ 2,"b"s,"v"s },
+	});
+}
+
+TEST_CASE("IndexJoin - Empty join") {
+	ColumnarTable left_col;
+	ColumnarTable right_col;
+	left_col.columns.emplace_back(DataType::INT32);
+	right_col.columns.emplace_back(DataType::INT32);
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+
+	REQUIRE(tables_match(inputs[0], left_index, inputs));
+	REQUIRE(tables_match(inputs[1], right_index, inputs));
+
+	Attributes output_attrs = { {0, DataType::INT32}, {1, DataType::INT32} };
+	ColumnarIndex result_index;
+	IndexJoin join{ true, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 0);
+	REQUIRE(result_table.columns.size() == 2);
+	REQUIRE(result_table.columns[0].type == DataType::INT32);
+	REQUIRE(result_table.columns[1].type == DataType::INT32);
+}
+
+TEST_CASE("IndexJoin - One line join") {
+	std::vector<std::vector<Data>> data{ {1,} };
+	std::vector<DataType> types{ DataType::INT32 };
+	Table t(data, types);
+	ColumnarTable left_col = t.to_columnar();
+	ColumnarTable right_col = t.to_columnar();
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+
+	REQUIRE(tables_match(inputs[0], left_index, inputs));
+	REQUIRE(tables_match(inputs[1], right_index, inputs));
+
+	Attributes output_attrs = { {0, DataType::INT32}, {1, DataType::INT32} };
+	ColumnarIndex result_index;
+	IndexJoin join{ true, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 1);
+	REQUIRE(result_table.columns.size() == 2);
+	auto row_table = Table::from_columnar(result_table);
+	REQUIRE(row_table.table() == std::vector<std::vector<Data>>{ {1, 1,} });
+}
+
+TEST_CASE("IndexJoin - Empty Result") {
+	std::vector<std::vector<Data>> data1{ {1,}, {2,}, {3,} };
+	std::vector<std::vector<Data>> data2{ {4,}, {5,}, {6,} };
+	std::vector<DataType> types{ DataType::INT32 };
+	Table t1(data1, types), t2(data2, types);
+	ColumnarTable left_col = t1.to_columnar();
+	ColumnarTable right_col = t2.to_columnar();
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+
+	Attributes output_attrs = { {0, DataType::INT32}, {1, DataType::INT32} };
+	ColumnarIndex result_index;
+	IndexJoin join{ true, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 0);
+}
+
+TEST_CASE("IndexJoin - Multiple same keys") {
+	std::vector<std::vector<Data>> data{ {1,}, {1,}, {2,}, {3,} };
+	std::vector<DataType> types{ DataType::INT32 };
+	Table t(data, types);
+	ColumnarTable left_col = t.to_columnar();
+	ColumnarTable right_col = t.to_columnar();
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+
+	Attributes output_attrs = { {0, DataType::INT32}, {1, DataType::INT32} };
+	ColumnarIndex result_index;
+	IndexJoin join{ true, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 6);
+	auto rows = Table::from_columnar(result_table).table();
+	std::sort(rows.begin(), rows.end());
+	REQUIRE(rows == std::vector<std::vector<Data>>{
+		{1,1,},{1,1,},{1,1,},{1,1,},{2,2,},{3,3,},
+	});
+}
+
+TEST_CASE("IndexJoin - NULL keys") {
+	std::vector<std::vector<Data>> data{
+		{1               },
+		{1               },
+		{std::monostate{}},
+		{2               },
+		{3               },
+	};
+	std::vector<DataType> types{ DataType::INT32 };
+	Table t(data, types);
+	ColumnarTable left_col = t.to_columnar();
+	ColumnarTable right_col = t.to_columnar();
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+
+	Attributes output_attrs = { {0, DataType::INT32}, {1, DataType::INT32} };
+	ColumnarIndex result_index;
+	IndexJoin join{ true, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 6);
+	auto rows = Table::from_columnar(result_table).table();
+	std::sort(rows.begin(), rows.end());
+	REQUIRE(rows == std::vector<std::vector<Data>>{
+		{1,1,},{1,1,},{1,1,},{1,1,},{2,2,},{3,3,},
+	});
+}
+
+TEST_CASE("IndexJoin - Multiple columns") {
+	using namespace std::string_literals;
+	std::vector<std::vector<Data>> data{
+		{1, "xxx"s},
+		{1, "yyy"s},
+		{std::monostate{}, "zzz"s},
+		{2, "uuu"s},
+		{3, "vvv"s},
+	};
+	std::vector<DataType> types{ DataType::INT32, DataType::VARCHAR };
+	Table t(data, types);
+	ColumnarTable left_col = t.to_columnar();
+	ColumnarTable right_col = t.to_columnar();
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+
+	Attributes output_attrs = { {0, DataType::INT32}, {2, DataType::INT32}, {1, DataType::VARCHAR} };
+	ColumnarIndex result_index;
+	IndexJoin join{ true, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 6);
+	auto rows = Table::from_columnar(result_table).table();
+	std::sort(rows.begin(), rows.end());
+	REQUIRE(rows == std::vector<std::vector<Data>>{
+		{1,1,"xxx"s},{1,1,"xxx"s},{1,1,"yyy"s},{1,1,"yyy"s},{2,2,"uuu"s},{3,3,"vvv"s},
+	});
+}
+
+TEST_CASE("IndexJoin - Build on right") {
+	using namespace std::string_literals;
+	std::vector<std::vector<Data>> data{
+		{1, "xxx"s},
+		{1, "yyy"s},
+		{std::monostate{}, "zzz"s},
+		{2, "uuu"s},
+		{3, "vvv"s},
+	};
+	std::vector<DataType> types{ DataType::INT32, DataType::VARCHAR };
+	Table t(data, types);
+	ColumnarTable left_col = t.to_columnar();
+	ColumnarTable right_col = t.to_columnar();
+	ColumnarIndex left_index = ColumnarIndex::from_columnar(left_col, 0);
+	ColumnarIndex right_index = ColumnarIndex::from_columnar(right_col, 1);
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(left_col));
+	inputs.push_back(std::move(right_col));
+
+	Attributes output_attrs = { {0, DataType::INT32}, {2, DataType::INT32}, {1, DataType::VARCHAR} };
+	ColumnarIndex result_index;
+	IndexJoin join{ false, left_index, right_index, result_index, 0, 0, output_attrs };
+	join.run();
+
+	ColumnarTable result_table = result_index.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 6);
+	auto rows = Table::from_columnar(result_table).table();
+	std::sort(rows.begin(), rows.end());
+	REQUIRE(rows == std::vector<std::vector<Data>>{
+		{1,1,"xxx"s},{1,1,"xxx"s},{1,1,"yyy"s},{1,1,"yyy"s},{2,2,"uuu"s},{3,3,"vvv"s},
+	});
+}
+
+TEST_CASE("IndexJoin - leftdeep 2-level join") {
+	std::vector<std::vector<Data>> data{ {1,}, {2,}, {3,} };
+	std::vector<DataType> types{ DataType::INT32 };
+	Table t(data, types);
+	ColumnarTable c1 = t.to_columnar();
+	ColumnarTable c2 = t.to_columnar();
+	ColumnarTable c3 = t.to_columnar();
+	ColumnarIndex i1 = ColumnarIndex::from_columnar(c1, 0);
+	ColumnarIndex i2 = ColumnarIndex::from_columnar(c2, 1);
+	ColumnarIndex i3 = ColumnarIndex::from_columnar(c3, 2);
+
+	Attributes out12 = { {0, DataType::INT32}, {1, DataType::INT32} };
+	ColumnarIndex r12;
+	IndexJoin j12{ true, i1, i2, r12, 0, 0, out12 };
+	j12.run();
+
+	Attributes out123 = { {0, DataType::INT32}, {1, DataType::INT32}, {2, DataType::INT32} };
+	ColumnarIndex r123;
+	IndexJoin j123{ false, r12, i3, r123, 0, 0, out123 };
+	j123.run();
+
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(std::move(c1));
+	inputs.push_back(std::move(c2));
+	inputs.push_back(std::move(c3));
+
+	ColumnarTable result_table = r123.to_columnar(inputs);
+	REQUIRE(result_table.num_rows == 3);
+	auto rows = Table::from_columnar(result_table).table();
+	std::sort(rows.begin(), rows.end());
+	REQUIRE(rows == std::vector<std::vector<Data>>{ {1,1,1,}, {2,2,2,}, {3,3,3,} });
 }

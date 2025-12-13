@@ -5,6 +5,8 @@
 
 constexpr size_t INDEX_PAGE_SIZE = 8192; // TODO: CHANGE TO PAGE_SIZE
 
+using Attributes = std::vector<std::tuple<size_t, DataType>>;
+
 struct alignas(8) IndexPage {
 	std::byte data[INDEX_PAGE_SIZE];
 };
@@ -33,6 +35,7 @@ struct ColumnarIndex {
 	static ColumnarIndex from_columnar(const ColumnarTable& table) {
 		return from_columnar(table, 0);
 	}
+	static ColumnarIndex index_scan(const ColumnarTable& table, size_t table_idx, Attributes output_attrs);
 	static std::string materialize_varchar(const std::vector<ColumnarTable>& inputs, value_t ref);
 	std::vector<value_t> get_row(size_t row_idx) const;  // TODO: remove
 };

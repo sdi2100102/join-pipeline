@@ -571,6 +571,48 @@ TEST_CASE("Test conversion from columnar (full)") {
 	REQUIRE(equal_columnar_tables(table, reverted_table));
 }
 
+TEST_CASE("Test index scan") {
+	const std::string csv_path = "tests/test_sets/full.csv";
+	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	Attributes output_attrs = {
+		{0,DataType::VARCHAR},
+		{3,DataType::VARCHAR},
+		{4,DataType::VARCHAR},
+		{6,DataType::VARCHAR},
+		{7,DataType::VARCHAR},
+		{8,DataType::VARCHAR},
+	};
+	std::vector<ColumnarTable> inputs;
+	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
+	ColumnarTable& columnar_table = inputs[0];
+
+	ColumnarIndex filtered_index = ColumnarIndex::index_scan(columnar_table, 0, output_attrs);
+	ColumnarTable filtered_columnar = filtered_index.to_columnar(inputs);
+	Table filtered_row_result = Table::from_columnar(filtered_columnar);
+
+	auto filtered_row_expected = Table::copy_scan(columnar_table, output_attrs);
+
+	if (DEBUG) {
+		dump_index(filtered_index);
+		std::cout << "Dump Reverted Table\n";
+		Table dump_table = Table::from_columnar(filtered_columnar);
+		dump_table.print(dump_table.table());
+	}
+
+	REQUIRE(filtered_row_result.number_rows() == filtered_row_expected.size());
+	REQUIRE(filtered_row_result.number_cols() == (filtered_row_expected.empty() ? 0 : filtered_row_expected[0].size()));
+
+	for (size_t row_idx = 0; row_idx < filtered_row_result.number_rows(); row_idx++) {
+		REQUIRE(filtered_row_expected[row_idx].size() == filtered_row_result.number_cols());
+		for (size_t col_idx = 0; col_idx < filtered_row_result.number_cols(); col_idx++) {
+			if (filtered_row_result.table()[row_idx][col_idx] != filtered_row_expected[row_idx][col_idx]) {
+				if (DEBUG) std::cout << "Mismatch at row " << row_idx << " col " << col_idx << '\n';
+			}
+			REQUIRE(filtered_row_result.table()[row_idx][col_idx] == filtered_row_expected[row_idx][col_idx]);
+		}
+	}
+}
+
 TEST_CASE("Get row") {
 	const std::string csv_path = "tests/test_sets/full.csv";
 	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
@@ -811,7 +853,7 @@ TEST_CASE("IndexJoin - One line join") {
 	REQUIRE(result_table.num_rows == 1);
 	REQUIRE(result_table.columns.size() == 2);
 	auto row_table = Table::from_columnar(result_table);
-	REQUIRE(row_table.table() == std::vector<std::vector<Data>>{ {1, 1,} });
+	REQUIRE(row_table.table() == std::vector<std::vector<Data>>{ {1, 1, } });
 }
 
 TEST_CASE("IndexJoin - Empty Result") {
@@ -860,7 +902,7 @@ TEST_CASE("IndexJoin - Multiple same keys") {
 	auto rows = Table::from_columnar(result_table).table();
 	std::sort(rows.begin(), rows.end());
 	REQUIRE(rows == std::vector<std::vector<Data>>{
-		{1,1,},{1,1,},{1,1,},{1,1,},{2,2,},{3,3,},
+		{1, 1, }, { 1,1, }, { 1,1, }, { 1,1, }, { 2,2, }, { 3,3, },
 	});
 }
 
@@ -893,7 +935,7 @@ TEST_CASE("IndexJoin - NULL keys") {
 	auto rows = Table::from_columnar(result_table).table();
 	std::sort(rows.begin(), rows.end());
 	REQUIRE(rows == std::vector<std::vector<Data>>{
-		{1,1,},{1,1,},{1,1,},{1,1,},{2,2,},{3,3,},
+		{1, 1, }, { 1,1, }, { 1,1, }, { 1,1, }, { 2,2, }, { 3,3, },
 	});
 }
 
@@ -927,7 +969,7 @@ TEST_CASE("IndexJoin - Multiple columns") {
 	auto rows = Table::from_columnar(result_table).table();
 	std::sort(rows.begin(), rows.end());
 	REQUIRE(rows == std::vector<std::vector<Data>>{
-		{1,1,"xxx"s},{1,1,"xxx"s},{1,1,"yyy"s},{1,1,"yyy"s},{2,2,"uuu"s},{3,3,"vvv"s},
+		{1, 1, "xxx"s}, { 1,1,"xxx"s }, { 1,1,"yyy"s }, { 1,1,"yyy"s }, { 2,2,"uuu"s }, { 3,3,"vvv"s },
 	});
 }
 
@@ -961,7 +1003,7 @@ TEST_CASE("IndexJoin - Build on right") {
 	auto rows = Table::from_columnar(result_table).table();
 	std::sort(rows.begin(), rows.end());
 	REQUIRE(rows == std::vector<std::vector<Data>>{
-		{1,1,"xxx"s},{1,1,"xxx"s},{1,1,"yyy"s},{1,1,"yyy"s},{2,2,"uuu"s},{3,3,"vvv"s},
+		{1, 1, "xxx"s}, { 1,1,"xxx"s }, { 1,1,"yyy"s }, { 1,1,"yyy"s }, { 2,2,"uuu"s }, { 3,3,"vvv"s },
 	});
 }
 
@@ -995,5 +1037,5 @@ TEST_CASE("IndexJoin - leftdeep 2-level join") {
 	REQUIRE(result_table.num_rows == 3);
 	auto rows = Table::from_columnar(result_table).table();
 	std::sort(rows.begin(), rows.end());
-	REQUIRE(rows == std::vector<std::vector<Data>>{ {1,1,1,}, {2,2,2,}, {3,3,3,} });
+	REQUIRE(rows == std::vector<std::vector<Data>>{ {1, 1, 1, }, { 2,2,2, }, { 3,3,3, } });
 }

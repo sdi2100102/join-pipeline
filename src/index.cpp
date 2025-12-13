@@ -80,6 +80,102 @@ void emplace_ref_vector(ColumnarIndex& index, const std::vector<value_t>& ref_ve
 	}
 }
 
+ColumnarIndex ColumnarIndex::index_scan(const ColumnarTable& table, size_t table_idx, Attributes output_attrs) {
+
+	ColumnarIndex index;
+	for (auto& attribute : output_attrs)
+		index.columns.emplace_back(std::get<1>(attribute)); // pre-allocate number of columns needed
+	index.num_rows = table.num_rows;
+
+	namespace views = ranges::views;
+	std::vector<std::ostringstream> column_logs(table.columns.size()); // TODO: remove debug streams
+	auto task = [&](size_t begin, size_t end) {
+		std::vector<value_t> ref_vector(table.num_rows, VALNAN);
+		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
+			size_t in_col_idx = std::get<0>(output_attrs[col_idx]);
+			size_t page_idx = 0;
+			auto& column = table.columns[in_col_idx];
+			size_t row_idx = 0;
+			for (auto* page :
+				column.pages | views::transform([](auto* page) { return page->data; })) {
+				switch (column.type) {
+				case DataType::INT32: {
+					auto  num_rows = *reinterpret_cast<uint16_t*>(page);
+					auto* data_begin = reinterpret_cast<int32_t*>(page + 4);
+					auto* bitmap =
+						reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+					uint16_t data_idx = 0;
+					for (uint16_t i = 0; i < num_rows; ++i) {
+						if (get_bitmap(bitmap, i)) {
+							auto value = data_begin[data_idx++];
+							if (row_idx >= table.num_rows) {
+								throw std::runtime_error("row_idx");
+							}
+							ref_vector[row_idx++] = make_int32(value);
+							if (DEBUG)
+								column_logs[col_idx] << value << '\n';
+						}
+						else {
+							++row_idx;
+						}
+					}
+					break;
+				}
+				case DataType::VARCHAR: {
+					auto num_rows = *reinterpret_cast<uint16_t*>(page);
+					if (num_rows == 0xffff) {
+
+						if (row_idx >= table.num_rows)
+							throw std::runtime_error("row_idx");
+						/* One value (with offset_idx==max) appended to index for large strings. */
+						value_fields_t fields = { (uint8_t)table_idx,(uint8_t)in_col_idx,(uint32_t)page_idx,(uint16_t)(max_offset_idx) };
+						ref_vector[row_idx++] = make_varchar(fields);
+					}
+					else if (num_rows == 0xfffe) {
+						break; // No index value created for large string extension page
+					}
+					else {
+						auto  num_non_null = *reinterpret_cast<uint16_t*>(page + 2);
+						auto* offset_begin = reinterpret_cast<uint16_t*>(page + 4);
+						auto* data_begin = reinterpret_cast<char*>(page + 4 + num_non_null * 2);
+						auto* string_begin = data_begin;
+						auto* bitmap =
+							reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
+						uint16_t data_idx = 0;
+						for (uint16_t i = 0; i < num_rows; ++i) {
+							if (get_bitmap(bitmap, i)) {
+								if (row_idx >= table.num_rows)
+									throw std::runtime_error("row_idx");
+								value_fields_t fields = { (uint8_t)table_idx,(uint8_t)in_col_idx,(uint32_t)page_idx,(uint16_t)data_idx++ };
+								ref_vector[row_idx++] = make_varchar(fields);
+							}
+							else {
+								++row_idx;
+							}
+						}
+					}
+					break;
+				}
+				default:
+					throw std::runtime_error("Unsupported data type");
+				}
+				page_idx++;
+			}
+			if (DEBUG)
+				column_logs[col_idx] << '\n';
+			emplace_ref_vector(index, ref_vector, col_idx); // dispatch individual column conversions
+			ref_vector.clear();
+		}
+		};
+	filter_tp.run(task, output_attrs.size());
+	if (DEBUG)
+		for (auto& log : column_logs) {
+			std::cout << log.str();
+		}
+
+	return index;
+}
+
 ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t table_idx) {
 
 	ColumnarIndex index;

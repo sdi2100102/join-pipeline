@@ -233,6 +233,56 @@ TEST_CASE("Test columnar table with strings", "[strings]")
 	std::cout << "test 6 done" <<std::endl;
 }
 
+
+TEST_CASE("Test columnar table with longer strings", "[strings]")
+{
+	const std::string csv_path = "tests/test_column_csvs/test_longer_string.csv";
+
+	// std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
+	std::vector<struct Attribute> attributes;
+	attributes.push_back({DataType::INT32, "col1"});
+	attributes.push_back({DataType::VARCHAR, "col2"});
+
+	ColumnarTable column_table = Table::from_csv(attributes, csv_path, NULL);
+
+
+	MyRowTable::RowTable my_row_table_tmp, my_row_table;
+	my_row_table = MyRowTable::my_from_columnar(column_table);
+	
+	// ColumnarTable col_tb = MyRowTable::my_to_columnar(my_row_table_tmp);
+	// my_row_table = MyRowTable::my_from_columnar(col_tb);
+
+	auto row_table = Table::from_columnar(column_table);
+
+	for (size_t i = 0; i < row_table.table().size(); i++)
+	{
+		for (size_t j = 0; j < row_table.table()[i].size(); j++)
+		{
+			if (j == 0)
+			{
+				int32_t value = std::get<int32_t>(row_table.table()[i][j]);
+
+				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
+
+				REQUIRE(my_value == value);
+			}
+			else
+			{
+				std::string value = std::get<std::string>(row_table.table()[i][j]);
+
+				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
+
+				// std::cout << "size of strings ref: " << value.size() << ", my: " << my_value.size() << std::endl;
+
+				REQUIRE(my_value == value);
+			}
+		}
+	}
+
+	std::cout << "test 6.2 done" <<std::endl;
+}
+
+
 TEST_CASE("Test columnar table with null strings", "[strings]")
 {
 	const std::string csv_path = "tests/test_set_columnar_null_strings.csv";

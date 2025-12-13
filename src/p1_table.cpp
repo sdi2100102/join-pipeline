@@ -174,10 +174,14 @@ std::string materialize_string(RowTable &row_table, size_t i, size_t j)
 			}
 			auto *page = column.pages[curr_page];
 			auto *data_begin = reinterpret_cast<char *>(page);
+			auto num_chars = *reinterpret_cast<uint16_t *>(page + 2);
 			data_begin += 4; // fixed offset?
 			final_value.insert(final_value.end(), data_begin, data_begin + curr_size);
 			size_remains -= curr_size;
+			curr_page += 1;
 		}
+		// std::cout << final_value << std::endl;
+		// exit;
 		return final_value;
 	}
 	else
@@ -321,6 +325,7 @@ std::string materialize_string_internal(RowTable &row_table, size_t j, value_t v
 			data_begin += 4; // fixed offset?
 			final_value.insert(final_value.end(), data_begin, data_begin + curr_size);
 			size_remains -= curr_size;
+			curr_page += 1;
 		}
 		return final_value;
 	}

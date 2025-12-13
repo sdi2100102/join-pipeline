@@ -14,6 +14,9 @@
 #include "part_1/test_env.h"
 #include "part_1/p1_join.h"
 
+#include <iostream>
+#include <fstream>
+
 namespace Contest {
 
 // using ExecuteResult = std::vector<std::vector<Data>>;
@@ -195,9 +198,10 @@ namespace Contest {
 //     return table.to_columnar();
 // }
 
+
 ColumnarTable execute(const Plan& plan, [[maybe_unused]] void* context) {
-    return TestingEnv::execute(plan, context);
-    // return MyRowJoin::execute(plan, context);
+    // return TestingEnv::execute(plan, context);
+    return MyRowJoin::execute(plan, context);
 }
 
 void* build_context() {

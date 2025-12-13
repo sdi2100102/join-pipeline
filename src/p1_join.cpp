@@ -330,6 +330,7 @@ namespace MyRowJoin {
                     | ranges::to<std::vector<DataType>>();
         // Table table{std::move(ret), std::move(ret_types)};
         // return table.to_columnar();
+        // std::cout << "using my execute" << std::endl;
         return MyRowTable::my_to_columnar(ret); // TODO: check if this is valid without the ret_types
     }
 };

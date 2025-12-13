@@ -66,13 +66,6 @@ std::vector<struct Attribute> infer_attributes_from_csv(const std::string& csv_p
 	return attributes;
 }
 
-// TODO: revert
-// static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
-// 	auto byte_idx = idx / 8;
-// 	auto bit = idx % 8;
-// 	return bitmap[byte_idx] & (1u << bit);
-// }
-
 static void dump_index(const ColumnarIndex& index) {
 	std::vector<std::vector<std::optional<value_t>>> cols;
 	cols.reserve(index.columns.size());
@@ -85,7 +78,7 @@ static void dump_index(const ColumnarIndex& index) {
 			auto* data_begin =
 				reinterpret_cast<const value_t*>(page + 4);
 			auto* bitmap = reinterpret_cast<const uint8_t*>(
-				page + INDEX_PAGE_SIZE - (num_rows + 7) / 8);
+				page + PAGE_SIZE - (num_rows + 7) / 8);
 			uint16_t data_idx = 0;
 			for (uint16_t i = 0; i < num_rows; ++i) {
 				if (get_bitmap(bitmap, i)) {
@@ -221,7 +214,7 @@ static bool tables_match(const ColumnarTable& table, const ColumnarIndex& index,
 			auto* page = page_ptr->data;
 			auto num_rows = *reinterpret_cast<const uint16_t*>(page);
 			auto* data_begin = reinterpret_cast<const value_t*>(page + 4);
-			auto* bitmap = reinterpret_cast<const uint8_t*>(page + INDEX_PAGE_SIZE - (num_rows + 7) / 8);
+			auto* bitmap = reinterpret_cast<const uint8_t*>(page + PAGE_SIZE - (num_rows + 7) / 8);
 			uint16_t data_idx = 0;
 			for (uint16_t i = 0; i < num_rows; ++i) {
 				if (get_bitmap(bitmap, i)) {
@@ -610,45 +603,6 @@ TEST_CASE("Test index scan") {
 			}
 			REQUIRE(filtered_row_result.table()[row_idx][col_idx] == filtered_row_expected[row_idx][col_idx]);
 		}
-	}
-}
-
-TEST_CASE("Get row") {
-	const std::string csv_path = "tests/test_sets/full.csv";
-	std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
-	std::vector<ColumnarTable> inputs;
-	inputs.push_back(Table::from_csv(attributes, csv_path, NULL));
-	ColumnarTable& columnar_table = inputs[0];
-	ColumnarIndex index = ColumnarIndex::from_columnar(columnar_table);
-	Table row_table = Table::from_columnar(columnar_table);
-
-	for (size_t row_idx = 0; row_idx < row_table.number_rows(); row_idx++) {
-		std::vector<value_t> row = index.get_row(row_idx);
-		for (size_t col_idx = 0; col_idx < row_table.number_cols(); col_idx++) {
-			const auto& expected_value = row_table.table()[row_idx][col_idx];
-
-			if (columnar_table.columns[col_idx].type == DataType::INT32) {
-				if (std::holds_alternative<int32_t>(expected_value)) {
-					REQUIRE(resolve_int32(row[col_idx]) == std::get<int32_t>(expected_value));
-					if (DEBUG) std::cout << resolve_int32(row[col_idx]) << " ";
-				}
-				else {
-					if (DEBUG) std::cout << "NULL ";
-				}
-			}
-			else if (columnar_table.columns[col_idx].type == DataType::VARCHAR) {
-				if (std::holds_alternative<std::string>(expected_value)) {
-					std::string expected_str = std::get<std::string>(expected_value);
-					std::string actual_str = index.materialize_varchar(inputs, row[col_idx]);
-					REQUIRE(actual_str == expected_str);
-					if (DEBUG) std::cout << actual_str << " ";
-				}
-				else {
-					if (DEBUG) std::cout << "NULL ";
-				}
-			}
-		}
-		if (DEBUG) std::cout << std::endl;
 	}
 }
 

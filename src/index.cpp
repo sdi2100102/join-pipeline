@@ -13,8 +13,6 @@
 #include <statement.h>
 #include "value.h"
 
-#define DEBUG false
-
 static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
 	auto byte_idx = idx / 8;
 	auto bit = idx % 8;
@@ -88,7 +86,6 @@ ColumnarIndex ColumnarIndex::index_scan(const ColumnarTable& table, size_t table
 	index.num_rows = table.num_rows;
 
 	namespace views = ranges::views;
-	std::vector<std::ostringstream> column_logs(table.columns.size()); // TODO: remove debug streams
 	auto task = [&](size_t begin, size_t end) {
 		std::vector<value_t> ref_vector(table.num_rows, VALNAN);
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
@@ -112,8 +109,6 @@ ColumnarIndex ColumnarIndex::index_scan(const ColumnarTable& table, size_t table
 								throw std::runtime_error("row_idx");
 							}
 							ref_vector[row_idx++] = make_int32(value);
-							if (DEBUG)
-								column_logs[col_idx] << value << '\n';
 						}
 						else {
 							++row_idx;
@@ -161,18 +156,11 @@ ColumnarIndex ColumnarIndex::index_scan(const ColumnarTable& table, size_t table
 				}
 				page_idx++;
 			}
-			if (DEBUG)
-				column_logs[col_idx] << '\n';
 			emplace_ref_vector(index, ref_vector, col_idx); // dispatch individual column conversions
 			ref_vector.clear();
 		}
 		};
 	filter_tp.run(task, output_attrs.size());
-	if (DEBUG)
-		for (auto& log : column_logs) {
-			std::cout << log.str();
-		}
-
 	return index;
 }
 
@@ -185,7 +173,6 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 
 	namespace views = ranges::views;
 	std::vector<DataType> types(table.columns.size());
-	std::vector<std::ostringstream> column_logs(table.columns.size()); // TODO: remove debug streams
 	auto task = [&](size_t begin, size_t end) {
 		std::vector<value_t> ref_vector(table.num_rows, VALNAN);
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
@@ -209,8 +196,6 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 								throw std::runtime_error("row_idx");
 							}
 							ref_vector[row_idx++] = make_int32(value);
-							if (DEBUG)
-								column_logs[col_idx] << value << '\n';
 						}
 						else {
 							++row_idx;
@@ -258,18 +243,11 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 				}
 				page_idx++;
 			}
-			if (DEBUG)
-				column_logs[col_idx] << '\n';
 			emplace_ref_vector(index, ref_vector, col_idx); // dispatch individual column conversions
 			ref_vector.clear();
 		}
 		};
 	filter_tp.run(task, table.columns.size());
-	if (DEBUG)
-		for (auto& log : column_logs) {
-			std::cout << log.str();
-		}
-
 	return index;
 }
 
@@ -403,7 +381,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 		table.columns.emplace_back(index_column.type); // pre-allocate number of columns needed
 	table.num_rows = this->num_rows;
 	namespace views = ranges::views;
-	std::vector<std::ostringstream> column_logs(this->columns.size()); // TODO: remove debug streams
 	auto task = [&](size_t begin, size_t end) {
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
 			auto& index_column = this->columns[col_idx];
@@ -444,9 +421,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 							set_bitmap(table_bitmap, table_page_num_rows);
 							table_data.emplace_back(value);
 							++table_page_num_rows;
-
-							if (DEBUG)
-								column_logs[col_idx] << value << '\n';
 						}
 						else {
 							if (4 + (table_data.size()) * 4 + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
@@ -530,9 +504,6 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 								offsets.emplace_back(table_data.size());
 								++table_page_num_rows;
 							}
-
-							if (DEBUG)
-								column_logs[col_idx] << value << '\n';
 						}
 						else {
 							if (4 + offsets.size() * 2 + table_data.size() + (table_page_num_rows / 8 + 1) > PAGE_SIZE) {
@@ -551,55 +522,8 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 			else {
 				throw std::runtime_error("Unsupported data type");
 			}
-			if (DEBUG)
-				column_logs[col_idx] << '\n';
 		}
 		};
 	filter_tp.run(task, this->columns.size());
-	if (DEBUG)
-		for (auto& log : column_logs) {
-			std::cout << log.str();
-		}
 	return table;
-}
-
-std::vector<value_t> ColumnarIndex::get_row(size_t row_idx) const {
-	std::vector<value_t> result;
-	for (auto column : this->columns) {
-		namespace views = ranges::views;
-		value_t value;
-		size_t current_row_idx = row_idx;
-		bool found = false;
-		for (auto* page : column.pages | views::transform([](auto* page) { return page->data; })) {
-			if (found) break;
-			auto  page_num_rows = *reinterpret_cast<uint16_t*>(page);
-			if (current_row_idx < page_num_rows) {
-				auto* data_begin = reinterpret_cast<value_t*>(page + 4);
-				auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (page_num_rows + 7) / 8);
-				size_t data_idx = 0;
-				for (uint16_t i = 0; i < page_num_rows; ++i) {
-					if (get_bitmap(bitmap, i)) {
-						if (i == current_row_idx) {
-							value = data_begin[data_idx];
-							found = true;
-							break;
-						}
-						data_idx++;
-					}
-					else {
-						if (i == current_row_idx) {
-							value = VALNAN;
-							found = true;
-							break;
-						}
-					}
-				}
-			}
-			else {
-				current_row_idx -= page_num_rows;
-			}
-		}
-		result.push_back(value);
-	}
-	return result;
 }

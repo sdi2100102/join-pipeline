@@ -6,11 +6,19 @@
 |---|---:|---:|---:|
 | fast | 5 | 48895 | 72.14% |
 
+| Binary | Trials | Median (ms) | Improvement |
+|---|---:|---:|---:|
+| fast | 5 | 101510 | 59.86% |
+
 ## Benchmarks on join pipeline (part 2: Late materialization)
 
 | Binary | Trials | Median (ms) | Improvement |
 |---|---:|---:|---:|
 | fast | 5 | 165165 | 5.88% |
+
+| Binary | Trials | Median (ms) | Improvement |
+|---|---:|---:|---:|
+| fast | 5 | 178839 | 29.28% |
 
 ## Benchmarks on join pipeline (part1)
 

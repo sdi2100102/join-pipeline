@@ -1,6 +1,18 @@
 # Benchmark report on two different workstations
 
-## Benchmarks on join pipeline (plans.json)
+## Benchmarks on join pipeline (part 2: Column store joins)
+
+| Binary | Trials | Median (ms) |
+|---|---:|---:|
+| fast | 5 | 48895 |
+
+## Benchmarks on join pipeline (part 2: Late materialization)
+
+| Binary | Trials | Median (ms) |
+|---|---:|---:|
+| fast | 5 |  |
+
+## Benchmarks on join pipeline (part1)
 
 | Binary | Trials | Median (ms) |
 |---|---:|---:|

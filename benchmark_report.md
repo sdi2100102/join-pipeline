@@ -2,15 +2,15 @@
 
 ## Benchmarks on join pipeline (part 2: Column store joins)
 
-| Binary | Trials | Median (ms) |
-|---|---:|---:|
-| fast | 5 | 48895 |
+| Binary | Trials | Median (ms) | Improvement |
+|---|---:|---:|---:|
+| fast | 5 | 48895 | 72.14% |
 
 ## Benchmarks on join pipeline (part 2: Late materialization)
 
-| Binary | Trials | Median (ms) |
-|---|---:|---:|
-| fast | 5 |  |
+| Binary | Trials | Median (ms) | Improvement |
+|---|---:|---:|---:|
+| fast | 5 | 165165 | 5.88% |
 
 ## Benchmarks on join pipeline (part1)
 

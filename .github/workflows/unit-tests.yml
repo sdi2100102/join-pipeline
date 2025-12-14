@@ -15,11 +15,6 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Install dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y cmake build-essential
-
     - name: Configure CMake
       run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
@@ -69,6 +64,14 @@ jobs:
 
     - name: Run unit_tests_hash_cuckoo
       run: ./build/bin/unit_tests_hash_cuckoo
+      continue-on-error: false
+
+    - name: Run test_columnar_index
+      run: ./build/bin/test_columnar_index
+      continue-on-error: false
+
+    - name: Run test_value
+      run: ./build/bin/test_value
       continue-on-error: false
 
     - name: Test Summary

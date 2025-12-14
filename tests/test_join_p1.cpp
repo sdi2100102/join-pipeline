@@ -48,8 +48,6 @@
 
 
 TEST_CASE("reference implementation join", "[ref_join]") {
-	// std::cout << "sanity check: left join using reference impl" << std::endl;
-	// std::cout << "printing rows as: expected value / result value" << std::endl;
 
 	// left table
 	const std::string csv_path_t1 = "tests/test_join_t1.csv";
@@ -103,29 +101,25 @@ TEST_CASE("reference implementation join", "[ref_join]") {
 		for (size_t j = 0; j < 4; j++) {
 			if (j == 0 || j == 2) {
 				int32_t expected = std::get<int32_t>(row_table_res.table()[i][j]);
-				// std::cout << expected << " / ";
+
 				int32_t value = std::get<int32_t>(results[i][j]);
-				// std::cout << value << " | ";
 
                 REQUIRE(value == expected);
 			}
 			else {
 				std::string expected = std::get<std::string>(row_table_res.table()[i][j]);
-				// std::cout << expected << " / ";
+
 				std::string value = std::get<std::string>(results[i][j]);
-				// std::cout << value << " | ";
 
                 REQUIRE(value == expected);
 			}
 		}
-		// std::cout << std::endl;
 	}
 
     std::cout << "test 1 done" << std::endl;
 }
 
 TEST_CASE("row-store value_t frist join", "[row_join]") {
-    // std::cout << std::endl << std::endl;
     // left table
 	const std::string csv_path_t1 = "tests/test_join_t1.csv";
 	std::vector<struct Attribute> attributes_t1;
@@ -160,7 +154,7 @@ TEST_CASE("row-store value_t frist join", "[row_join]") {
 	output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
 
 	// initialize resutls row_table
-	MyRowTable::RowTable results; // i might have to actually initialize this here
+	MyRowTable::RowTable results;
 
     // fill and execute with custom
     MyRowJoin::JoinAlgorithm join_struct {.build_left = true,
@@ -171,7 +165,6 @@ TEST_CASE("row-store value_t frist join", "[row_join]") {
         .right_col                           = 0,
         .output_attrs                        = output_attrs};
     
-    // join_struct.my_run<int32_t>();
     join_struct.my_run();
 
 
@@ -180,29 +173,26 @@ TEST_CASE("row-store value_t frist join", "[row_join]") {
             if (j == 0 || j == 2) {
                 int32_t expected;
                 MyRowTable::materialize_int32(row_table_res, i, j, expected);
-                // std::cout << expected << " / ";
 
                 int32_t value;
                 MyRowTable::materialize_int32(results, i, j, value);
-                // std::cout << value << " | ";
                 REQUIRE(value == expected);
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res, i, j);
-                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(results, i, j);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
         }
-        // std::cout << std::endl;
+
     }
     std::cout << "test 2 done" << std::endl;
 }
 
 TEST_CASE("row-store value_t right join", "[row_join]") {
-    // std::cout << std::endl << std::endl;
+
     // left table
 	const std::string csv_path_t1 = "tests/test_join_t1.csv";
 	std::vector<struct Attribute> attributes_t1;
@@ -237,7 +227,7 @@ TEST_CASE("row-store value_t right join", "[row_join]") {
 	output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
 
 	// initialize resutls row_table
-	MyRowTable::RowTable results; // i might have to actually initialize this here
+	MyRowTable::RowTable results;
 
     // fill and execute with custom
     MyRowJoin::JoinAlgorithm join_struct {.build_left = false,
@@ -257,39 +247,26 @@ TEST_CASE("row-store value_t right join", "[row_join]") {
             if (j == 0 || j == 2) {
                 int32_t expected;
                 MyRowTable::materialize_int32(row_table_res, i, j, expected);
-                // std::cout << expected << " / ";
 
                 int32_t value;
                 MyRowTable::materialize_int32(results, i, j, value);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res, i, j);
-                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(results, i, j);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
         }
-        // std::cout << std::endl;
     }
     std::cout << "test 3 done" << std::endl;
 }
 
 
 TEST_CASE("ref impl plan testing", "[ref-plan]") {
-    // Plan plan;
-    // plan.new_scan_node(0, {{0, DataType::INT32}});
-    // plan.new_scan_node(1, {{1, DataType::VARCHAR}, {0, DataType::INT32}});
-    // plan.new_join_node(true, 0, 1, 0, 1, {{0, DataType::INT32}, {2, DataType::INT32}, {1, DataType::VARCHAR}});
-    // using namespace std::string_literals;
-    // std::vector<std::vector<Data>> data1{
-
-    // }
-
-    // std::cout << std::endl;
 
     // left table
 	const std::string csv_path_t1 = "tests/test_join_t1.csv";
@@ -328,7 +305,6 @@ TEST_CASE("ref impl plan testing", "[ref-plan]") {
 
     MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
 
-    // std::cout << row_table_res.second.size() << ", " << row_table_res.second[0].size() << std::endl;
     for (size_t i = 0; i < row_table_res.second.size(); i++)
 	{
 		for (size_t j = 0; j < row_table_res.second[0].size(); j++)
@@ -341,19 +317,11 @@ TEST_CASE("ref impl plan testing", "[ref-plan]") {
 				if (!MyRowTable::materialize_int32(expected_table, i, j, value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int / ";
 				}
-				// else {
-				// 	std::cout << value << " / ";
-				// }
 				int32_t my_value;
 				if (!MyRowTable::materialize_int32(row_table_res, i, j, my_value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int | ";
-				}
-				else {
-					// std::cout << my_value << " | ";
 				}
 				if (flag) {
 					REQUIRE(check == 2);
@@ -363,29 +331,18 @@ TEST_CASE("ref impl plan testing", "[ref-plan]") {
 				}
 			} else {
 				std::string value = MyRowTable::materialize_string(expected_table, i, j);
-				// std::cout << value << " / ";
+
 				std::string my_value = MyRowTable::materialize_string(row_table_res, i, j);
-				// std::cout << my_value << " | ";
+
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
+
 	}
     std::cout << "test 4 done" << std::endl;
 }
 
 TEST_CASE("value_t plan testing", "[valt-plan]") {
-    // Plan plan;
-    // plan.new_scan_node(0, {{0, DataType::INT32}});
-    // plan.new_scan_node(1, {{1, DataType::VARCHAR}, {0, DataType::INT32}});
-    // plan.new_join_node(true, 0, 1, 0, 1, {{0, DataType::INT32}, {2, DataType::INT32}, {1, DataType::VARCHAR}});
-    // using namespace std::string_literals;
-    // std::vector<std::vector<Data>> data1{
-
-    // }
-
-    // std::cout << std::endl;
-
     // left table
 	const std::string csv_path_t1 = "tests/test_join_t1.csv";
 	std::vector<struct Attribute> attributes_t1;
@@ -419,12 +376,10 @@ TEST_CASE("value_t plan testing", "[valt-plan]") {
     plan.inputs.emplace_back(std::move(column_table_t2));
     plan.root = 2;
 
-    // auto result = TestingEnv::execute(plan, NULL);
     auto result = MyRowJoin::execute(plan, NULL);
 
     MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
 
-    // std::cout << row_table_res.second.size() << ", " << row_table_res.second[0].size() << std::endl;
     for (size_t i = 0; i < row_table_res.second.size(); i++)
 	{
 		for (size_t j = 0; j < row_table_res.second[0].size(); j++)
@@ -437,19 +392,11 @@ TEST_CASE("value_t plan testing", "[valt-plan]") {
 				if (!MyRowTable::materialize_int32(expected_table, i, j, value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int / ";
 				}
-				// else {
-				// 	std::cout << value << " / ";
-				// }
 				int32_t my_value;
 				if (!MyRowTable::materialize_int32(row_table_res, i, j, my_value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int | ";
-				}
-				else {
-					// std::cout << my_value << " | ";
 				}
 				if (flag) {
 					REQUIRE(check == 2);
@@ -459,19 +406,18 @@ TEST_CASE("value_t plan testing", "[valt-plan]") {
 				}
 			} else {
 				std::string value = MyRowTable::materialize_string(expected_table, i, j);
-				// std::cout << value << " / ";
+
 				std::string my_value = MyRowTable::materialize_string(row_table_res, i, j);
-				// std::cout << my_value << " | ";
+
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
+
 	}
     std::cout << "test 5 done" << std::endl;
 }
 
 TEST_CASE("value_t plan testing 2", "[valt-plan]") {
-    // std::cout << std::endl;
 
     // left table
 	const std::string csv_path_t1 = "tests/test_join_csvs/test_join_extra_rows_t1.csv";
@@ -506,12 +452,10 @@ TEST_CASE("value_t plan testing 2", "[valt-plan]") {
     plan.inputs.emplace_back(std::move(column_table_t2));
     plan.root = 2;
 
-    // auto result = TestingEnv::execute(plan, NULL);
     auto result = MyRowJoin::execute(plan, NULL);
 
     MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
 
-    // std::cout << row_table_res.second.size() << ", " << row_table_res.second[0].size() << std::endl;
     for (size_t i = 0; i < row_table_res.second.size(); i++)
 	{
 		for (size_t j = 0; j < row_table_res.second[0].size(); j++)
@@ -524,19 +468,11 @@ TEST_CASE("value_t plan testing 2", "[valt-plan]") {
 				if (!MyRowTable::materialize_int32(expected_table, i, j, value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int / ";
-				}
-				else {
-					// std::cout << value << " / ";
 				}
 				int32_t my_value;
 				if (!MyRowTable::materialize_int32(row_table_res, i, j, my_value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int | ";
-				}
-				else {
-					// std::cout << my_value << " | ";
 				}
 				if (flag) {
 					REQUIRE(check == 2);
@@ -546,13 +482,13 @@ TEST_CASE("value_t plan testing 2", "[valt-plan]") {
 				}
 			} else {
 				std::string value = MyRowTable::materialize_string(expected_table, i, j);
-				// std::cout << value << " / ";
+
 				std::string my_value = MyRowTable::materialize_string(row_table_res, i, j);
-				// std::cout << my_value << " | ";
+
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
+
 	}
     std::cout << "test 6 done" << std::endl;
 }
@@ -585,7 +521,7 @@ TEST_CASE("value_t struct testing with null", "[valt-struct]") {
 	output_attrs.push_back({std::tuple<size_t, DataType>(5, DataType::VARCHAR)});
 
 	// initialize resutls row_table
-	MyRowTable::RowTable results; // i might have to actually initialize this here
+	MyRowTable::RowTable results;
     MyRowTable::RowTable row_table_t1 = MyRowTable::my_from_columnar(column_table_t1);
     MyRowTable::RowTable row_table_t2 = MyRowTable::my_from_columnar(column_table_t2);
 
@@ -612,7 +548,6 @@ TEST_CASE("value_t struct testing with null", "[valt-struct]") {
         .right_col                           = 0,
         .output_attrs                        = output_attrs};
     
-    // join_struct.my_run<int32_t>();
     join_struct.my_run();
 
 
@@ -620,11 +555,10 @@ TEST_CASE("value_t struct testing with null", "[valt-struct]") {
         for (size_t j = 0; j < 6; j++) {
             if (j != 1 && j != 5) {
                 int32_t expected = std::get<int32_t>(results_2[i][j]);
-                // std::cout << expected << " / ";
 
                 int32_t value;
                 MyRowTable::materialize_int32(results, i, j, value);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
             else {
@@ -644,14 +578,13 @@ TEST_CASE("value_t struct testing with null", "[valt-struct]") {
 					},
 				results_2[i][j]);
                 std::string expected = val;
-                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(results, i, j);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
         }
-        // std::cout << std::endl;
+
     }
     std::cout << "test 7 done" << std::endl;
 }
@@ -673,16 +606,6 @@ TEST_CASE("value_t plan testing with null", "[valt-plan]") {
 	attributes_t2.push_back({DataType::INT32, "col1"});
 	attributes_t2.push_back({DataType::VARCHAR, "col2"});
 	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
-
-    // // expected results table
-    // const std::string csv_path_res = "tests/test_join_csvs/depts/depts_res.csv";
-	// std::vector<struct Attribute> attributes_res;
-	// attributes_res.push_back({DataType::VARCHAR, "col1"});
-	// attributes_res.push_back({DataType::INT32, "col2"});
-	// attributes_res.push_back({DataType::VARCHAR, "col3"});
-	// ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
-	// MyRowTable::RowTable expected_table = MyRowTable::my_from_columnar(column_table_res);
-
 
     // initialize results output_attrs vector
 	std::vector<std::tuple<size_t, DataType>>output_attrs;
@@ -715,23 +638,21 @@ TEST_CASE("value_t plan testing with null", "[valt-plan]") {
             if (j != 1 && j != 5) {
                 int32_t expected;
                 MyRowTable::materialize_int32(row_table_res_2, i, j, expected);
-                // std::cout << expected << " / ";
 
                 int32_t value;
                 MyRowTable::materialize_int32(row_table_res, i, j, value);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
-                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(row_table_res, i, j);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
         }
-        // std::cout << std::endl;
+
     }
 
     std::cout << "test 8 done" << std::endl;
@@ -753,15 +674,6 @@ TEST_CASE("value_t plan testing with null key", "[valt-plan]") {
 	attributes_t2.push_back({DataType::VARCHAR, "col2"});
 	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
 
-    // // expected results table
-    // const std::string csv_path_res = "tests/test_join_csvs/depts/depts_res.csv";
-	// std::vector<struct Attribute> attributes_res;
-	// attributes_res.push_back({DataType::VARCHAR, "col1"});
-	// attributes_res.push_back({DataType::INT32, "col2"});
-	// attributes_res.push_back({DataType::VARCHAR, "col3"});
-	// ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
-	// MyRowTable::RowTable expected_table = MyRowTable::my_from_columnar(column_table_res);
-
 
     // initialize results output_attrs vector
 	std::vector<std::tuple<size_t, DataType>>output_attrs;
@@ -774,7 +686,6 @@ TEST_CASE("value_t plan testing with null key", "[valt-plan]") {
     Plan plan;
     plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
     plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
-    // NOTE: i was unable to exclude columns here
     plan.new_join_node(true, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
 
     plan.inputs.emplace_back(std::move(column_table_t1));
@@ -796,21 +707,14 @@ TEST_CASE("value_t plan testing with null key", "[valt-plan]") {
                 if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
                     flag = true;
                     check++;
-                    // std::cout << "null int / ";
                 }
-                else {
-                    // std::cout << expected << " / ";
-                }
+
 
                 int32_t value;
                 if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
                     flag = true;
                     check++;
-                    // std::cout << "null int | ";
                 }
-                // else {
-                //     std::cout << value << " | ";
-                // }
                 if (!flag) {
                     REQUIRE(value == expected);
                 } else {
@@ -819,14 +723,13 @@ TEST_CASE("value_t plan testing with null key", "[valt-plan]") {
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
-                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(row_table_res, i, j);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
         }
-        // std::cout << std::endl;
+
     }
 
     std::cout << "test 9 done" << std::endl;
@@ -848,15 +751,6 @@ TEST_CASE("value_t plan testing with empty results", "[valt-plan]") {
 	attributes_t2.push_back({DataType::VARCHAR, "col2"});
 	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
 
-    // // expected results table
-    // const std::string csv_path_res = "tests/test_join_csvs/depts/depts_res.csv";
-	// std::vector<struct Attribute> attributes_res;
-	// attributes_res.push_back({DataType::VARCHAR, "col1"});
-	// attributes_res.push_back({DataType::INT32, "col2"});
-	// attributes_res.push_back({DataType::VARCHAR, "col3"});
-	// ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
-	// MyRowTable::RowTable expected_table = MyRowTable::my_from_columnar(column_table_res);
-
 
     // initialize results output_attrs vector
 	std::vector<std::tuple<size_t, DataType>>output_attrs;
@@ -869,7 +763,6 @@ TEST_CASE("value_t plan testing with empty results", "[valt-plan]") {
     Plan plan;
     plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
     plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
-    // NOTE: i was unable to exclude columns here
     plan.new_join_node(true, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
 
     plan.inputs.emplace_back(std::move(column_table_t1));
@@ -882,9 +775,6 @@ TEST_CASE("value_t plan testing with empty results", "[valt-plan]") {
     MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(result);
     MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
 
-
-	// std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
-	// std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
     REQUIRE(result.num_rows == result_2.num_rows);
     REQUIRE(result.columns.size() == result_2.columns.size());
 
@@ -901,21 +791,14 @@ TEST_CASE("value_t plan testing with empty results", "[valt-plan]") {
                 if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
                     flag = true;
                     check++;
-                    // std::cout << "null int / ";
                 }
-                // else {
-                    // std::cout << expected << " / ";
-                // }
 
                 int32_t value;
                 if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
                     flag = true;
                     check++;
-                    // std::cout << "null int | ";
                 }
-                // else {
-                    // std::cout << value << " | ";
-                // }
+
                 if (!flag) {
                     REQUIRE(value == expected);
                 } else {
@@ -924,14 +807,13 @@ TEST_CASE("value_t plan testing with empty results", "[valt-plan]") {
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
-                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(row_table_res, i, j);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
         }
-        // std::cout << std::endl;
+
     }
 
     std::cout << "test 10 done" << std::endl;
@@ -953,16 +835,6 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
 	attributes_t2.push_back({DataType::VARCHAR, "col2"});
 	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
 
-    // // expected results table
-    // const std::string csv_path_res = "tests/test_join_csvs/depts/depts_res.csv";
-	// std::vector<struct Attribute> attributes_res;
-	// attributes_res.push_back({DataType::VARCHAR, "col1"});
-	// attributes_res.push_back({DataType::INT32, "col2"});
-	// attributes_res.push_back({DataType::VARCHAR, "col3"});
-	// ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
-	// MyRowTable::RowTable expected_table = MyRowTable::my_from_columnar(column_table_res);
-
-
     // initialize results output_attrs vector
 	std::vector<std::tuple<size_t, DataType>>output_attrs;
 	output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
@@ -974,7 +846,6 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
     Plan plan;
     plan.new_scan_node(0, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
     plan.new_scan_node(1, {{0, DataType::INT32}, {1, DataType::VARCHAR}});
-    // NOTE: i was unable to exclude columns here
     plan.new_join_node(false, 0, 1, 0, 0, {{0, DataType::INT32}, {1, DataType::VARCHAR}, {2, DataType::INT32}, {3, DataType::VARCHAR}});
 
     plan.inputs.emplace_back(std::move(column_table_t1));
@@ -988,13 +859,10 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
     MyRowTable::RowTable row_table_res_2 = MyRowTable::my_from_columnar(result_2);
 
 	for (size_t j = 0; j < row_table_res.second[0].size(); j++) {
-		// std::cout << "column: " << j << ", type: " << (result.columns[j].type == DataType::INT32 ? "int" : "str") << std::endl;
         REQUIRE(result.columns[j].type == result_2.columns[j].type);
 	}
 
 
-	// std::cout<< "ref size: " << result_2.num_rows << ", " << result_2.columns.size() << std::endl;
-	// std::cout<< "my size: " << result.num_rows << ", " << result.columns.size() << std::endl;
 	REQUIRE(row_table_res.second.size() == row_table_res_2.second.size());
 	
 
@@ -1007,21 +875,14 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
                 if (!MyRowTable::materialize_int32(row_table_res_2, i, j, expected)) {
                     flag = true;
                     check++;
-                    // std::cout << "null int / ";
                 }
-                // else {
-                    // std::cout << expected << " / ";
-                // }
 
                 int32_t value;
                 if (!MyRowTable::materialize_int32(row_table_res, i, j, value)) {
                     flag = true;
                     check++;
-                    // std::cout << "null int | ";
                 }
-                // else {
-                    // std::cout << value << " | ";
-                // }
+
                 if (!flag) {
                     REQUIRE(value == expected);
                 } else {
@@ -1030,14 +891,13 @@ TEST_CASE("value_t plan testing with null key on right build", "[valt-plan]") {
             }
             else {
                 std::string expected = MyRowTable::materialize_string(row_table_res_2, i, j);
-                // std::cout << expected << " / ";
 
                 std::string value = MyRowTable::materialize_string(row_table_res, i, j);
-                // std::cout << value << " | ";
+
                 REQUIRE(value == expected);
             }
         }
-        // std::cout << std::endl;
+
     }
 
     std::cout << "test 11 done" << std::endl;
@@ -1067,200 +927,15 @@ TEST_CASE("closer investigation of ref build right", "[valt-plan]") {
 	auto result = MyRowJoin::execute(plan, NULL);
 	auto result_2 = TestingEnv::execute(plan, NULL);
 
-	// std::cout << "num rows: ref: " << result_2.num_rows << ", my: " << result.num_rows << std::endl;
-	// std::cout << "num cols: ref: " << result_2.columns.size() << ", my: " << result.columns.size() << std::endl;
+
     REQUIRE(result.num_rows == result_2.num_rows);
     REQUIRE(result.columns.size() == result_2.columns.size());
 	for (size_t i = 0; i < 3; i++) {
-		// std::cout << "type of col: " << i << " ref: " << (result_2.columns[i].type == DataType::INT32 ? "int" : "str") << ", my: " << (result.columns[i].type == DataType::INT32 ? "int" : "str") << std::endl;
         REQUIRE(result.columns[i].type == result_2.columns[i].type);
     }
 
     MyRowTable::RowTable res = MyRowTable::my_from_columnar(result);
     MyRowTable::RowTable res2 = MyRowTable::my_from_columnar(result_2);
 
-    // for (size_t i = 0; i < 6; i++) {
-    //     for (size_t j = 0; j < 3; j++) {
-    //         value_t val = res2.second[i][j];
-    //         if (is_varchar(val)) {
-    //             std::cout << MyRowTable::materialize_string(res2, i, j);
-    //         } else {
-    //             std::int32_t val;
-    //             if (MyRowTable::materialize_int32(res2, i, j, val)) {
-    //                 std::cout << val;
-    //             } else {
-    //                 std::cout << "null int";
-    //             }
-    //         }
-    //         std::cout << " / ";
-    //         val = res.second[i][j];
-    //         if (is_varchar(val)) {
-    //             std::cout << MyRowTable::materialize_string(res, i, j);
-    //         } else {
-    //             std::int32_t val;
-    //             if (MyRowTable::materialize_int32(res, i, j, val)) {
-    //                 std::cout << val;
-    //             } else {
-    //                 std::cout << "null int";
-    //             }
-    //         }
-    //         std::cout << " | ";
-    //     }
-    //     std::cout << std::endl;
-    // }
-
-
     std::cout << "test 12 done" << std::endl;
 }
-
-
-// // TODO: figure out the below (outer) joins
-// TEST_CASE("reference implementation uneven left join", "[ref_join]") {
-// 	std::cout << "sanity check: left join using reference impl" << std::endl;
-// 	std::cout << "printing rows as: expected value / result value" << std::endl;
-
-// 	// left table
-// 	const std::string csv_path_t1 = "tests/test_join_csvs/test_join_t3.csv";
-// 	std::vector<struct Attribute> attributes_t1;
-// 	attributes_t1.push_back({DataType::INT32, "col1"});
-// 	attributes_t1.push_back({DataType::VARCHAR, "col2"});
-// 	ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
-// 	auto row_table_t1 = Table::from_columnar(column_table_t1);
-
-// 	// right table
-// 	const std::string csv_path_t2 = "tests/test_join_t2.csv";
-// 	std::vector<struct Attribute> attributes_t2;
-// 	attributes_t2.push_back({DataType::INT32, "col1"});
-// 	attributes_t2.push_back({DataType::VARCHAR, "col2"});
-// 	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
-// 	auto row_table_t2 = Table::from_columnar(column_table_t2);
-
-// 	// expected result table
-// 	const std::string csv_path_res = "tests/test_join_csvs/test_join_left_uneven_res.csv";
-// 	std::vector<struct Attribute> attributes_res;
-// 	attributes_res.push_back({DataType::INT32, "col1"});
-// 	attributes_res.push_back({DataType::VARCHAR, "col2"});
-// 	attributes_res.push_back({DataType::INT32, "col3"});
-// 	attributes_res.push_back({DataType::VARCHAR, "col4"});
-// 	ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
-// 	auto row_table_res = Table::from_columnar(column_table_res);
-
-// 	// initialize results output_attrs vector
-// 	std::vector<std::tuple<size_t, DataType>>output_attrs;
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(1, DataType::VARCHAR)});
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(2, DataType::INT32)});
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
-
-// 	// initialize resutls row_table
-// 	// 3: known number of rows
-// 	std::vector<std::vector<Data>> results;
-
-// 	// execute join
-// 	TestingEnv::JoinAlgorithm join_struct {.build_left = true,
-//         .left                                = row_table_t1.table(),
-//         .right                               = row_table_t2.table(),
-//         .results                             = results,
-//         .left_col                            = 0,
-//         .right_col                           = 0,
-//         .output_attrs                        = output_attrs};
-	
-// 	join_struct.run<int32_t>();
-
-// 	for (size_t i = 0; i < 4; i++) {
-// 		for (size_t j = 0; j < 4; j++) {
-// 			if (j == 0 || j == 2) {
-// 				int32_t expected = std::get<int32_t>(row_table_res.table()[i][j]);
-// 				std::cout << expected << " / ";
-// 				int32_t value = std::get<int32_t>(results[i][j]);
-// 				std::cout << value << " | ";
-
-//                 REQUIRE(value == expected);
-// 			}
-// 			else {
-// 				std::string expected = std::get<std::string>(row_table_res.table()[i][j]);
-// 				std::cout << expected << " / ";
-// 				std::string value = std::get<std::string>(results[i][j]);
-// 				std::cout << value << " | ";
-
-//                 REQUIRE(value == expected);
-// 			}
-// 		}
-// 		std::cout << std::endl;
-// 	}
-	
-// }
-
-// TEST_CASE("row-store uneven left join", "[row_join]") {
-//     std::cout << std::endl << std::endl;
-//     // left table
-// 	const std::string csv_path_t1 = "tests/test_join_csvs/test_join_t3.csv";
-// 	std::vector<struct Attribute> attributes_t1;
-// 	attributes_t1.push_back({DataType::INT32, "col1"});
-// 	attributes_t1.push_back({DataType::VARCHAR, "col2"});
-// 	ColumnarTable column_table_t1 = Table::from_csv(attributes_t1, csv_path_t1, NULL);
-// 	MyRowTable::RowTable row_table_t1 = MyRowTable::my_from_columnar(column_table_t1);
-
-//     // right table
-// 	const std::string csv_path_t2 = "tests/test_join_t2.csv";
-// 	std::vector<struct Attribute> attributes_t2;
-// 	attributes_t2.push_back({DataType::INT32, "col1"});
-// 	attributes_t2.push_back({DataType::VARCHAR, "col2"});
-// 	ColumnarTable column_table_t2 = Table::from_csv(attributes_t2, csv_path_t2, NULL);
-// 	MyRowTable::RowTable row_table_t2 = MyRowTable::my_from_columnar(column_table_t2);
-
-//     // expected result table
-// 	const std::string csv_path_res = "tests/test_join_csvs/test_join_left_uneven_res.csv";
-// 	std::vector<struct Attribute> attributes_res;
-// 	attributes_res.push_back({DataType::INT32, "col1"});
-// 	attributes_res.push_back({DataType::VARCHAR, "col2"});
-// 	attributes_res.push_back({DataType::INT32, "col3"});
-// 	attributes_res.push_back({DataType::VARCHAR, "col4"});
-// 	ColumnarTable column_table_res = Table::from_csv(attributes_res, csv_path_res, NULL);
-// 	MyRowTable::RowTable row_table_res = MyRowTable::my_from_columnar(column_table_res);
-
-//     // initialize results output_attrs vector
-// 	std::vector<std::tuple<size_t, DataType>>output_attrs;
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(0, DataType::INT32)});
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(1, DataType::VARCHAR)});
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(2, DataType::INT32)});
-// 	output_attrs.push_back({std::tuple<size_t, DataType>(3, DataType::VARCHAR)});
-
-// 	// initialize resutls row_table
-// 	MyRowTable::RowTable results; // i might have to actually initialize this here
-
-//     // fill and execute with custom
-//     MyRowJoin::JoinAlgorithm join_struct {.build_left = true,
-//         .left                                = row_table_t1,
-//         .right                               = row_table_t2,
-//         .results                             = results,
-//         .left_col                            = 0,
-//         .right_col                           = 0,
-//         .output_attrs                        = output_attrs};
-    
-//     // join_struct.my_run<int32_t>();
-//     join_struct.my_run();
-
-
-//     for (size_t i = 0; i < 4; i++) {
-//         for (size_t j = 0; j < 4; j++) {
-//             if (j == 0 || j == 2) {
-//                 int32_t expected;
-//                 MyRowTable::materialize_int32(row_table_res, i, j, expected);
-//                 std::cout << expected << " / ";
-
-//                 int32_t value;
-//                 MyRowTable::materialize_int32(results, i, j, value);
-//                 std::cout << value << " | ";
-//             }
-//             else {
-//                 std::string expected = MyRowTable::materialize_string(row_table_res, i, j);
-//                 std::cout << expected << " / ";
-
-//                 std::string value = MyRowTable::materialize_string(results, i, j);
-//                 std::cout << value << " | ";
-//             }
-//         }
-//         std::cout << std::endl;
-//     }
-// }

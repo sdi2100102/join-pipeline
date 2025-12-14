@@ -238,7 +238,6 @@ TEST_CASE("Test columnar table with longer strings", "[strings]")
 {
 	const std::string csv_path = "tests/test_column_csvs/test_longer_string.csv";
 
-	// std::vector<struct Attribute> attributes = infer_attributes_from_csv(csv_path);
 	std::vector<struct Attribute> attributes;
 	attributes.push_back({DataType::INT32, "col1"});
 	attributes.push_back({DataType::VARCHAR, "col2"});
@@ -248,9 +247,7 @@ TEST_CASE("Test columnar table with longer strings", "[strings]")
 
 	MyRowTable::RowTable my_row_table_tmp, my_row_table;
 	my_row_table = MyRowTable::my_from_columnar(column_table);
-	
-	// ColumnarTable col_tb = MyRowTable::my_to_columnar(my_row_table_tmp);
-	// my_row_table = MyRowTable::my_from_columnar(col_tb);
+
 
 	auto row_table = Table::from_columnar(column_table);
 
@@ -271,8 +268,6 @@ TEST_CASE("Test columnar table with longer strings", "[strings]")
 				std::string value = std::get<std::string>(row_table.table()[i][j]);
 
 				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
-
-				// std::cout << "size of strings ref: " << value.size() << ", my: " << my_value.size() << std::endl;
 
 				REQUIRE(my_value == value);
 			}
@@ -412,7 +407,6 @@ TEST_CASE("Test copy scan function 2", "[copy_scan]") {
 	output_attrs.push_back({1, DataType::VARCHAR});
 	output_attrs.push_back({2, DataType::INT32});
 	output_attrs.push_back({3, DataType::VARCHAR});
-	// output_attrs.push_back({4, DataType::INT32});
 	my_row_table = MyRowTable::my_copy_scan(column_table, output_attrs);
 
 	auto row_table = Table::copy_scan(column_table, output_attrs);
@@ -426,7 +420,6 @@ TEST_CASE("Test copy scan function 2", "[copy_scan]") {
 				int32_t value = std::get<int32_t>(row_table[i][j]);
 
 				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
-				// std::cout << my_value << " | ";
 
 				REQUIRE(my_value == value);
 			}
@@ -451,12 +444,10 @@ TEST_CASE("Test copy scan function 2", "[copy_scan]") {
 				std::string value = val;
 
 				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
-				// std::cout << my_value << " | ";
 
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
 	}
 
 	std::cout << "test 7.5.1 done (copy scan exclusion outer column)" <<std::endl;
@@ -474,9 +465,8 @@ TEST_CASE("Test copy scan function 3", "[copy_scan]") {
 	std::vector<std::tuple<size_t, DataType>> output_attrs;
 	output_attrs.push_back({0, DataType::INT32});
 	output_attrs.push_back({1, DataType::VARCHAR});
-	// output_attrs.push_back({2, DataType::INT32});
 	output_attrs.push_back({4, DataType::INT32});
-	output_attrs.push_back({3, DataType::VARCHAR}); // might have a bug here?
+	output_attrs.push_back({3, DataType::VARCHAR});
 	my_row_table = MyRowTable::my_copy_scan(column_table, output_attrs);
 
 	auto row_table = Table::copy_scan(column_table, output_attrs);
@@ -489,10 +479,8 @@ TEST_CASE("Test copy scan function 3", "[copy_scan]") {
 			if (std::get<1>(output_attrs[j]) == DataType::INT32)
 			{
 				int32_t value = std::get<int32_t>(row_table[i][j]);
-				// std::cout << value << " / ";
 
 				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
-				// std::cout << my_value << " | ";
 
 				REQUIRE(my_value == value);
 			}
@@ -515,15 +503,12 @@ TEST_CASE("Test copy scan function 3", "[copy_scan]") {
 				row_table[i][j]);
 
 				std::string value = val;
-				// std::cout << value << " / ";
 
 				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
-				// std::cout << my_value << " | ";
 
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
 	}
 
 	std::cout << "test 7.5.2 done (copy scan exclusion inner column)" <<std::endl;
@@ -541,8 +526,7 @@ TEST_CASE("Test copy scan function 4 (reverse output columns)", "[copy_scan]") {
 	std::vector<std::tuple<size_t, DataType>> output_attrs;
 	output_attrs.push_back({0, DataType::INT32});
 	output_attrs.push_back({1, DataType::VARCHAR});
-	// output_attrs.push_back({2, DataType::INT32});
-	output_attrs.push_back({3, DataType::VARCHAR}); // might have a bug here?
+	output_attrs.push_back({3, DataType::VARCHAR});
 	output_attrs.push_back({4, DataType::INT32});
 	my_row_table = MyRowTable::my_copy_scan(column_table, output_attrs);
 
@@ -556,10 +540,8 @@ TEST_CASE("Test copy scan function 4 (reverse output columns)", "[copy_scan]") {
 			if (std::get<1>(output_attrs[j]) == DataType::INT32)
 			{
 				int32_t value = std::get<int32_t>(row_table[i][j]);
-				// std::cout << value << " / ";
 
 				int32_t my_value = resolve_int32(my_row_table.second[i][j]);
-				// std::cout << my_value << " | ";
 
 				REQUIRE(my_value == value);
 			}
@@ -582,15 +564,13 @@ TEST_CASE("Test copy scan function 4 (reverse output columns)", "[copy_scan]") {
 				row_table[i][j]);
 
 				std::string value = val;
-				// std::cout << value << " / ";
 
 				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
-				// std::cout << my_value << " | ";
 
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
+
 	}
 
 	std::cout << "test 7.5.3 done (copy scan exclusion and switch columns)" <<std::endl;
@@ -612,20 +592,17 @@ TEST_CASE("Test to columnar (int32 only)", "[to_columnar]") {
 	MyRowTable::RowTable my_row_res;
 	my_row_res = MyRowTable::my_from_columnar(column_table_res);
 
-	// std::cout << "rows: " << my_row_res.second.size() << std::endl;
-	// std::cout << "columns: " << my_row_res.second[0].size() << std::endl;
-	// TODO: there is a size bug here, fix it! (rows get the size of columns)
 	for (size_t i = 0; i < my_row_res.second.size(); i++)
 	{
 		for (size_t j = 0; j < my_row_res.second[0].size(); j++)
 		{
 			int32_t value = resolve_int32(my_row_table.second[i][j]);
-			// std::cout << value << " / ";
+
 			int32_t my_value = resolve_int32(my_row_res.second[i][j]);
-			// std::cout << my_value << " | ";
+
 			REQUIRE(my_value == value);
 		}
-		// std::cout << std::endl;
+
 	}
 
 	std::cout << "test 8 (to columnar) done" << std::endl;
@@ -647,9 +624,6 @@ TEST_CASE("Test to columnar (both ints and strins)", "[to_columnar]") {
 	MyRowTable::RowTable my_row_res;
 	my_row_res = MyRowTable::my_from_columnar(column_table_res);
 
-	// std::cout << "rows: " << my_row_res.second.size() << std::endl;
-	// std::cout << "columns: " << my_row_res.second[0].size() << std::endl;
-	// TODO: there is a size bug here, fix it! (rows get the size of columns)
 	for (size_t i = 0; i < my_row_res.second.size(); i++)
 	{
 		for (size_t j = 0; j < my_row_res.second[0].size(); j++)
@@ -662,20 +636,13 @@ TEST_CASE("Test to columnar (both ints and strins)", "[to_columnar]") {
 				if (!MyRowTable::materialize_int32(my_row_table, i, j, value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int / ";
 				}
-				// else {
-				// 	std::cout << value << " / ";
-				// }
 				int32_t my_value;
 				if (!MyRowTable::materialize_int32(my_row_res, i, j, my_value)) {
 					flag = true;
 					check++;
-					// std::cout << "null int | ";
 				}
-				// else {
-				// 	std::cout << my_value << " | ";
-				// }
+
 				if (flag) {
 					REQUIRE(check == 2);
 				}
@@ -684,13 +651,13 @@ TEST_CASE("Test to columnar (both ints and strins)", "[to_columnar]") {
 				}
 			} else {
 				std::string value = MyRowTable::materialize_string(my_row_table, i, j);
-				// std::cout << value << " / ";
+
 				std::string my_value = MyRowTable::materialize_string(my_row_table, i, j);
-				// std::cout << my_value << " | ";
+
 				REQUIRE(my_value == value);
 			}
 		}
-		// std::cout << std::endl;
+
 	}
 
 	std::cout << "test 9 (to columnar + strings) done" << std::endl;
@@ -750,7 +717,6 @@ TEST_CASE("Test columnar table with production csv", "[complete csv]")
 				}
 
 				int32_t my_value;
-				// MyRowTable::materialize_int32(my_row_table, i, j, my_value);
 
 				if (!MyRowTable::materialize_int32(my_row_table, i, j, my_value))
 				{

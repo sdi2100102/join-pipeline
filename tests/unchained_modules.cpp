@@ -240,9 +240,19 @@ public:
         info_nodes[lvl3_num].current = current;
     }
 
-    void produce_results() {
-        // template to remember to implement
-        // should return a array (of num_partitions size) containing one lvl3_iterator for each lvl3 chain
+    int * produce_results() {
+        int * counts_arr = (int*)counts_mem;
+        int * counts = (int *)malloc(num_partitions*sizeof(int));
+        for (int i = 0; i < num_partitions; i++) {
+            counts[i] = 0;
+        }
+        for (int i = 0; i < num_threads; i++) {
+            for (int j = 0; j < num_partitions; j++) {
+                counts[j] += counts_arr[i*num_partitions + j]; // check!
+            }
+        }
+
+        return counts;
     }
 
     // for testing
@@ -611,43 +621,87 @@ void func(int rank, tuple_t* tup_list, int tup_list_size, GlobalAllocator& level
     module.close();
 }
 
+// int main() {
+//     int num_thr = 3;
+
+//     tuple_t* l1 = (tuple_t*)malloc(2*sizeof(tuple_t));
+//     l1[0] = gen_tup_2(0, 1);
+//     l1[1] = gen_tup_2(0, 2);
+
+//     tuple_t* l2 = (tuple_t*)malloc(2*sizeof(tuple_t));
+//     l2[0] = gen_tup_2(0, 3);
+//     l2[1] = gen_tup_2(0, 4);
+
+//     tuple_t* l3 = (tuple_t*)malloc(4*sizeof(tuple_t));
+//     l3[0] = gen_tup_2(1, 5);
+//     l3[1] = gen_tup_2(2, 6);
+//     l3[2] = gen_tup_2(3, 7);
+//     l3[3] = gen_tup_2(4, 8);
+
+//     GlobalAllocator level1;
+//     aggregator aggr(num_thr);
+
+//     std::thread t1(func, 0, l1, 2, std::ref(level1), std::ref(aggr)); // std::ref is necessary when passing references, but should not be needed on final ver
+//     std::thread t2(func, 1, l2, 2, std::ref(level1), std::ref(aggr));
+//     std::thread t3(func, 2, l3, 4, std::ref(level1), std::ref(aggr));
+
+//     t1.join();
+//     t2.join();
+//     t3.join();
+
+//     // void * iter_ptr = aggr.give_partition_start(0); // passed check
+//     // lvl3_iterator iter(iter_ptr);
+//     // std::cout << "partition 0:" << std::endl;
+//     // for (auto it : Range(iter)) {
+//     //     tuple_t test_tup = it;
+//     //     std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
+//     // }
+
+//     // aggr.print_counts(); // passed check
+
+//     void *iter_ptr;
+//     for (int i = 0; i < num_partitions; i++) {
+//         iter_ptr = aggr.give_partition_start(i);
+//         lvl3_iterator iter(iter_ptr, num_thr);
+//         std::cout << "partition " << i << ":" << std::endl;
+//         for (tuple_t tup : Range(iter)) {
+//             std::cout << "key = " << tup.key << " row = " << tup.row_id << std::endl;
+//         }
+//     }
+
+//     // memory deallocation
+//     free(l1);
+//     free(l2);
+//     free(l3);
+//     // aggr.close();
+// }
+
 int main() {
-    int num_thr = 3;
+    int num_thr = 6; // my cpu thread count
+    int per_thread = 10;
 
-    tuple_t* l1 = (tuple_t*)malloc(2*sizeof(tuple_t));
-    l1[0] = gen_tup_2(0, 1);
-    l1[1] = gen_tup_2(0, 2);
+    int num = 1;
+    tuple_t ** l = (tuple_t**)malloc(num_thr*sizeof(tuple_t*));
 
-    tuple_t* l2 = (tuple_t*)malloc(2*sizeof(tuple_t));
-    l2[0] = gen_tup_2(0, 3);
-    l2[1] = gen_tup_2(0, 4);
-
-    tuple_t* l3 = (tuple_t*)malloc(4*sizeof(tuple_t));
-    l3[0] = gen_tup_2(1, 5);
-    l3[1] = gen_tup_2(2, 6);
-    l3[2] = gen_tup_2(3, 7);
-    l3[3] = gen_tup_2(4, 8);
+    for (int i = 0; i < num_thr; i++) {
+        l[i] = (tuple_t*)malloc(per_thread*sizeof(tuple_t));
+        for (int j = 0; j < per_thread; j++) {
+            l[i][j] = gen_tup_2(num, num);
+            num++;
+        }
+    }
 
     GlobalAllocator level1;
     aggregator aggr(num_thr);
 
-    std::thread t1(func, 0, l1, 2, std::ref(level1), std::ref(aggr)); // std::ref is necessary when passing references, but should not be needed on final ver
-    std::thread t2(func, 1, l2, 2, std::ref(level1), std::ref(aggr));
-    std::thread t3(func, 2, l3, 4, std::ref(level1), std::ref(aggr));
+    std::thread *t = (std::thread*)malloc(num_thr*sizeof(std::thread));
+    for (int i = 0; i < num_thr; i++) {
+        t[i] = std::thread(func, i, l[i], per_thread, std::ref(level1), std::ref(aggr));
+    }
 
-    t1.join();
-    t2.join();
-    t3.join();
-
-    // void * iter_ptr = aggr.give_partition_start(0); // passed check
-    // lvl3_iterator iter(iter_ptr);
-    // std::cout << "partition 0:" << std::endl;
-    // for (auto it : Range(iter)) {
-    //     tuple_t test_tup = it;
-    //     std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
-    // }
-
-    // aggr.print_counts(); // passed check
+    for (int i = 0; i < num_thr; i++) {
+        t[i].join();
+    }
 
     void *iter_ptr;
     for (int i = 0; i < num_partitions; i++) {
@@ -659,9 +713,8 @@ int main() {
         }
     }
 
-    // memory deallocation
-    free(l1);
-    free(l2);
-    free(l3);
-    // aggr.close();
+    int * counts = aggr.produce_results();
+    for (int i = 0; i < num_partitions; i++) {
+        std::cout << "partintion " << i << " has " << counts[i] << " tuples" << std::endl;
+    }
 }

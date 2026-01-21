@@ -264,11 +264,41 @@ public:
         }
     }
 
+    // dummy function just to delay the destructor
+    void close() {
+
+    }
+
     ~aggregator() {
         // probably nothing 
         // OR: free the memory chain of lvl2 chunks (DO NOT, this will break the results)
         // ok, do free the memory, but after the iterators have finished (after post proccess)
         // this should be handled by the main unchained hashtable class
+
+        // this seems to work. TODO: check further
+        munmap(results_mem, num_partitions * num_threads * sizeof(lvl3_info_node));
+        munmap(counts_mem, num_partitions * num_threads * sizeof(int));
+        
+        lvl3_info_node* lvl2_arrays = (lvl3_info_node*)lvl2_mem;
+        void *start;
+        void *end;
+        void *next;
+        void *start_next;
+        for (int i = 0; i < num_threads; i++) {
+            start = lvl2_arrays[i].start;
+            end = lvl2_arrays[i].current; 
+            if (start == nullptr) {
+                continue;
+            }
+            while ((char*)end - (sizeof(ChunkA) - 8) != start) {
+                next = (char*)start + (sizeof(ChunkA) - 8);
+                start_next = *(ChunkA**)next;
+                munmap(start, sizeof(ChunkA));
+                start = start_next;
+            }
+        }
+
+        munmap(lvl2_mem, num_threads * sizeof(lvl3_info_node));
     }
 };
 
@@ -300,7 +330,7 @@ private:
     int module_id; // thread rank
 public:
     // should i declare the lvl1 and aggr parameters as refs here? 
-    consume_module(GlobalAllocator lvl1, aggregator aggr, int thr_rank, int num = 16) : level1(lvl1), aggr(aggr), num_partitions(num), level3(std::make_unique<BumpAlloc[]>(num)), counts(std::make_unique<size_t[]>(num)), module_id(thr_rank) {
+    consume_module(GlobalAllocator lvl1, aggregator& aggr, int thr_rank, int num = 16) : level1(lvl1), aggr(aggr), num_partitions(num), level3(std::make_unique<BumpAlloc[]>(num)), counts(std::make_unique<size_t[]>(num)), module_id(thr_rank) {
         // std::cout << "constructing" << std::endl;
         for (int i = 0; i < num_partitions; i++) {
             counts[i] = 0;
@@ -628,4 +658,10 @@ int main() {
             std::cout << "key = " << tup.key << " row = " << tup.row_id << std::endl;
         }
     }
+
+    // memory deallocation
+    free(l1);
+    free(l2);
+    free(l3);
+    // aggr.close();
 }

@@ -27,6 +27,11 @@ uint64_t hash32(int32_t key, uint32_t seed) {
     return crc * ((k << 32) + 2);
 }
 
+// This is only used as a cast for memory positions
+struct lvl3_info_node {
+    void * start;
+    void * current;
+};
 
 
 // *************************
@@ -53,8 +58,8 @@ struct BumpAlloc {
             char * next_chunk = end;
             current = reinterpret_cast<char*>(mem);
             *(char**)next_chunk = (char*)current; // modify the prev chunk to point to the start of the new chunk
-            printf("storing next ptr on: %p\n", end);
-            printf("for sanity: next_chunk= %p, current= %p\n", next_chunk, current);
+            // printf("storing next ptr on: %p\n", end);
+            // printf("for sanity: next_chunk= %p, current= %p\n", next_chunk, current);
             end = start + size - 8;
         }
         else {
@@ -62,7 +67,7 @@ struct BumpAlloc {
             current = start;
             end = start + size - 8;
         }
-        printf("bump: %ld %p %p\n", size-8, current, end);
+        // printf("bump: %ld %p %p\n", size-8, current, end);
         // current = static_cast<char*>(mem);
         // end = current + size;
     }
@@ -73,7 +78,7 @@ struct BumpAlloc {
         T* ptr = reinterpret_cast<T*>(current);
         current += sizeof(T);
         // std::cout << "returning ptr" << std::endl;
-        std::cout << "stored " << sizeof(T) << " on: " << ptr << std::endl; 
+        // std::cout << "stored " << sizeof(T) << " on: " << ptr << std::endl; 
         return ptr;
     }
 };
@@ -141,29 +146,6 @@ struct consume_module_info {
 };
 
 
-// TODO
-// collect level 2 start and end pointers for dealoc (merge to one big list)
-// collect level 3 info: 
-//      for each lvl3: start, end, current. (How do i store these?)
-//      (i like this more, but i might have to malloc nodes for it)
-//      (i also thing this will make later iterator class easier to implement)
-//  OR: merge lvl3's from each thread? 
-// collect and add counts
-
-// maybe something like this:
-// This is only used as a cast for memory positions
-struct lvl3_info_node {
-    void * start;
-    // void * end; // actually might not need the end pointer if the usefull end is the current.
-    void * current;
-};
-// combined with arrays of this type of struct, one for each lvl3 in a single thread.
-// result would be something like:
-//    lvl3_info_node ** tuple_storage; // array of arrays
-// don't know if i can make this itteratable
-// another class? (too many classes mayhaps)
-
-
 // -> model notes <-
 // this class immediatelly allocates the needed space to store all level 3 list data.
 // The data is stored using the followin model:
@@ -196,7 +178,7 @@ private:
     int num_threads = 2;  //6 // arbitrary for testing
 public:
     aggregator() {
-        std::cout << "aggregator constructing" << std::endl;
+        // std::cout << "aggregator constructing" << std::endl;
 
         // allocating lvl3 result lists storage
         size_t SIZE = num_partitions * num_threads * sizeof(lvl3_info_node);
@@ -233,14 +215,6 @@ public:
     }
 
     void * reserve_module_memory_position(int id) {
-        // todo
-        // > lock
-        // > store next available position
-        // > shift next available by num_partitions*sizeof(lvl3_info_node)
-        // > unlock
-        // > return stored
-        // -> if next available is already at end, write error message
-        // return results_mem; // nullptr
         return (char*)results_mem + (id * num_partitions * sizeof(lvl3_info_node));
     }
 
@@ -259,16 +233,16 @@ public:
     }
 
     void collect_module_info(void * memory_position, int lvl3_num, void * start, void * current) {
-        // todo
         // store [info] node on [memory_position] (start of threads memory slot) shifted by [lvl3_num] number of info sizes
         lvl3_info_node * info_nodes = (lvl3_info_node *)memory_position;
-        // TODO: change the following two commands to a pointer shift
+        // TODO: change the following two commands to a pointer shift ?
         info_nodes[lvl3_num].start = start;
         info_nodes[lvl3_num].current = current;
     }
 
     void produce_results() {
         // template to remember to implement
+        // should return a array (of num_partitions size) containing one lvl3_iterator for each lvl3 chain
     }
 
     // for testing
@@ -282,16 +256,10 @@ public:
     ~aggregator() {
         // probably nothing 
         // OR: free the memory chain of lvl2 chunks (DO NOT, this will break the results)
+        // ok, do free the memory, but after the iterators have finished (after post proccess)
+        // this should be handled by the main unchained hashtable class
     }
 };
-
-
-
-// -> personal impl notes (to be removed) <-
-// thread ready?
-// if done correctly, each thread can just create a consume_module
-// (and call aggregator after killing the module)
-// (aggregator will have to be global) (perhaps part of the hash table class)
 
 // -> model notes <-
 // This class uses the following mental model for every level 3 list:
@@ -312,9 +280,7 @@ class consume_module {
 private:
     GlobalAllocator &level1;
     BumpAlloc level2;
-    // BumpAlloc level3[3];
     std::unique_ptr<BumpAlloc[]> level3;
-    // size_t counts[3];
     std::unique_ptr<size_t[]> counts;
     int num_partitions;
     void * memory_position; // start of memory slot on aggregator. TODO: handle reservation
@@ -324,7 +290,7 @@ private:
 public:
     // should i declare the lvl1 and aggr parameters as refs here? 
     consume_module(GlobalAllocator lvl1, aggregator aggr, int thr_rank, int num = 16) : level1(lvl1), aggr(aggr), num_partitions(num), level3(std::make_unique<BumpAlloc[]>(num)), counts(std::make_unique<size_t[]>(num)), module_id(thr_rank) {
-        std::cout << "constructing" << std::endl;
+        // std::cout << "constructing" << std::endl;
         for (int i = 0; i < num_partitions; i++) {
             counts[i] = 0;
         }
@@ -348,33 +314,32 @@ public:
     // debugg function
     void print_info() {
         std::cout << "consumer id for info: " << module_id << std::endl;
-        // std::cout << "to be implemented" << std::endl;
         for (int i = 0; i < num_partitions; i++) {
             std::cout << "partition " << i << " has " << counts[i] << " tuples." << std::endl;
         }
     }
 
-    // consume_module_info close() {
     void close() {
-        // consume_module_info info;
-        // info.start = nullptr;
-
-        // std::cout << "consume module closer started" << std::endl;
         for (int i = 0; i < num_partitions; i++) {
             aggr.collect_module_info(memory_position, i, level3[i].start, level3[i].current);
             aggr.collect_module_counts_info(module_id, i, counts[i]);
         }
         aggr.collect_module_lvl2_info(module_id, level2.start, level2.end); 
-        // std::cout << "consume module closer finished" << std::endl;
-        // return info;
     }
 
     ~consume_module() {
-        std::cout << "destructing" << std::endl;
+        // std::cout << "destructing" << std::endl;
     }
 };
 
+// *************************
+// *                       *
+// *   Iteration Modules   *
+// *                       *
+// *************************
 
+// these two modules are used to iterate the consumed tuples after aggregation
+// they provide a much simpler api for post proccess
 
 class lvl3_iterator {
 private:
@@ -390,34 +355,33 @@ private:
     bool done;
 
     void move_to_next() {
-        std::cout << "entered move to next" << std::endl;
-        // TODO
+        // std::cout << "entered move to next" << std::endl;
 
         // if the level3 array has not ended
-        printf("curr pointer is: %p\n", ptr);
-        ptr = (char*)ptr + sizeof(tuple_t); // CHECK!
+        // printf("curr pointer is: %p\n", ptr);
+        ptr = (char*)ptr + sizeof(tuple_t); 
         if (ptr != end) {
-            std::cout << "entered same array if" << std::endl;
+            // std::cout << "entered same array if" << std::endl;
             // if there is space in the current chunk
             if (ptr != ((char*)curr_chunk_start + sizeof(ChunkB) - 8)) { // maybe [- sizeof(tuple_t)] ?
-                std::cout << "in same chunk" << std::endl;
+                // std::cout << "in same chunk" << std::endl;
                 // ptr = (char*)ptr + sizeof(tuple_t); // CHECK!
                 return;
             }
 
             // else move to next chunk
-            std::cout << "moving to next chunk" << std::endl;
+            // std::cout << "moving to next chunk" << std::endl;
             ChunkB *next = reinterpret_cast<ChunkB*>((char*)curr_chunk_start + sizeof(ChunkB) - 8);
-            printf("attempting to retrieve pointer from address: %p\n", next);
+            // printf("attempting to retrieve pointer from address: %p\n", next);
             ptr = *(ChunkB**)next; // is this correct?
-            printf("new pointer is: %p\n", ptr);
+            // printf("new pointer is: %p\n", ptr);
             curr_chunk_start = ptr;
             return;
         }
 
         // else move to next level3 array (for level3 of the same index)
         if (info_node_thread_num != num_threads-1) {
-            std::cout << "entered change array if" << std::endl;
+            // std::cout << "entered change array if" << std::endl;
 
             info_node_storage_ptr = (char*)info_node_storage_ptr + (num_partitions * sizeof(lvl3_info_node));
             lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(info_node_storage_ptr);
@@ -429,7 +393,7 @@ private:
             return;
         }   
 
-        std::cout << "got out of implemented ifs" << std::endl;
+        // std::cout << "got out of implemented ifs" << std::endl;
         done = true;
     }
 
@@ -444,27 +408,11 @@ public:
         done = false;
     }
 
-    // // cursed function
-    // lvl3_iterator produce_last() {
-    //     lvl3_iterator last(info_node_storage_ptr, num_threads);
-    //     last.info_node_storage_ptr = (char*)last.info_node_storage_ptr + (num_threads-1)*(num_partitions*sizeof(lvl3_info_node)); // maybe???
-    //     lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(info_node_storage_ptr);
-    //     last.ptr = info->current;
-    //     return last;
-    // }
-
     void * get_ptr() {
         return this->ptr;
     }
 
-    // bool operator==(lvl3_iterator& compare) {
-    //     return this->ptr == compare.get_ptr();
-    // }
-
-    // bool operator!=(lvl3_iterator& compare) {
-    //     return this->ptr != compare.get_ptr();
-    // }
-
+    // cheater function: does not actually compare, but is used to end the range loop for an iterator using the done flag
     bool operator!=(lvl3_iterator& dummy) {
         return !done;
     }
@@ -478,15 +426,13 @@ public:
         tuple_t *tup = reinterpret_cast<tuple_t*>(ptr);
         return *tup;
     }
-
-    // TODO: begin and end
-    // ^ might be necessary to use a for each loop
 };
 
+// wraper class to allow range itteration.
+// this should only be used once, with the iterator being in its starting position
 class Range{
 private:
     lvl3_iterator source;
-    // lvl3_iterator& end;
 public:
     Range(const lvl3_iterator source) : source(source) {
     }
@@ -496,7 +442,6 @@ public:
     }
 
     lvl3_iterator end() {
-        // return source.produce_last();
         return source;
     }
 };
@@ -512,105 +457,6 @@ public:
 // *   Testing Env   *
 // *                 *
 // *******************
-
-
-// ==== First Test ====
-// int main() {
-//     // size_t size = 4096;
-//     size_t size = sizeof(tuple_t) + sizeof(void*);
-
-//     void *mem = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-
-//     if (mem == MAP_FAILED) {
-//         perror("mmap");
-//         return 1;
-//     }
-
-//     // int *arr = (int *)mem;
-//     // arr[0] = 42;
-//     // arr[1] = 99;
-
-//     // printf("%d %d\n", arr[0], arr[1]);
-
-//     tuple_t tupl;
-//     tupl.hash = 0;
-//     tupl.key = 1;
-//     tupl.row_id = 2;
-
-//     tuple_t *tuples = (tuple_t*)mem;
-//     tuples[0] = tupl;
-//     char* point = (char*)(mem) + (size - sizeof(char*));
-    
-//     char str[] = "hello";
-//     point = str;
-
-//     tuple_t tst = tuples[0];
-//     printf("%ld %d %ld\n", tst.hash, tst.key, tst.row_id);
-
-//     printf("%s\n", point);
-
-//     munmap(mem, size);
-    
-//     // std::cout << "size: " << sizeof(LargeChunk) << std::endl;
-//     GlobalAllocator lvl1;
-//     lvl1.allocate<LargeChunk>();
-//     return 0;
-// }
-
-tuple_t gen_tup(int32_t key) {
-    tuple_t tupl;
-    tupl.hash = 0;
-    tupl.row_id = 0;
-    tupl.key = key;
-    return tupl;
-}
-
-// ==== Second Test ====
-// int main() {
-//     // std::cout << sizeof(tuple_t) << std::endl;
-//     GlobalAllocator level1;
-//     BumpAlloc level2;
-//     BumpAlloc level3[3];
-//     size_t counts[3];
-
-//     for (int tups = 0; tups < 2; tups++) {
-//         for (int i = 0; i < 3; i++) {
-//             if (level3[i].freeSpace() < sizeof(tuple_t)) {
-//                 // std::cout << "entered" << std::endl;
-//                 if (level2.freeSpace() < sizeof(ChunkB)) {
-//                     level2.addSpace(level1.allocate<ChunkA>(), sizeof(ChunkA));
-//                 }
-//                 level3[i].addSpace(level2.allocate<ChunkB>(), sizeof(ChunkB));
-//             }
-//             tuple_t tup = gen_tup(i);
-//             // std::cout << "out of ifs" << std::endl;
-//             *level3[i].template allocate<tuple_t>() = tup;
-//             // std::cout << "inserted" << std::endl;
-//             counts[i]++;
-//             // std::cout << "hi" << std::endl;
-//         }
-//         // std::cout << "hi" << std::endl;
-//     }
-
-
-
-//     // reader portion:
-//     char* start = level2.start;
-//     char* current = level2.start;
-//     char* end = level2.current;
-//     printf("\nbegin: %p, end: %p \n", start, end);
-//     // while (current != end) {
-//     //     if (current - start == sizeof(ChunkA)) {
-//     //         start = (char*) current;
-//     //         current = start;
-//     //     }
-//     //     tuple_t * tup = (tuple_t*)current;
-//     //     std::cout << tup->key << std::endl;
-//     //     current += sizeof(tuple_t);
-//     // }
-
-// }
-
 
 class verifier {
 private:
@@ -670,121 +516,15 @@ public:
 
 };
 
-// ==== Third Test ====
-// int main() {
-//     GlobalAllocator level1;
-//     aggregator aggr;
-
-//     consume_module module(level1, aggr);
-
-//     module.consume(gen_tup(1));
-//     module.consume(gen_tup(2));
-//     module.consume(gen_tup(3));
-//     module.consume(gen_tup(4));
-//     module.consume(gen_tup(5));
-//     module.print_info();
-
-
-//     // consume_module consumer(level1, num_partitions);
-
-//     // // simulate consuming tuples
-//     // for (int i = 0; i < 500; i++) {
-//     //     tuple_t tup = gen_tup(i);
-//     //     consumer.consume(tup);
-//     // }
-
-//     // consume_module_info info = consumer.close();
-
-//     // aggregator agg;
-//     // agg.collect_module_info(info);
-//     // agg.produce_results();
-
-//     return 0;
-// }
 
 tuple_t gen_tup_2(int32_t key, size_t row_id) {
     tuple_t tup;
     tup.key = key;
     tup.row_id = row_id;
     tup.hash = hash32(key, 0);
-    std::cout << "key: " << key << ", hash: " << tup.hash << std::endl;
+    // std::cout << "key: " << key << ", hash: " << tup.hash << std::endl;
     return tup;
 }
-
-// ==== Fourth Test ====
-// int main() {
-//     verifier ver(16);
-
-//     ver.consume(gen_tup_2(0, 0));
-//     std::cout << std::endl;
-//     ver.consume(gen_tup_2(1, 1));
-//     std::cout << std::endl;
-//     ver.consume(gen_tup_2(2, 2));
-
-//     ver.state();
-
-// }
-
-
-// // ==== Fifth Test ====
-// int main() {
-//     GlobalAllocator level1;
-//     aggregator aggr;
-
-//     consume_module module(level1, aggr, 0);
-    
-//     module.consume(gen_tup_2(1,1));
-//     module.consume(gen_tup_2(2,2));
-//     module.consume(gen_tup_2(0,3));
-//     module.consume(gen_tup_2(0,4));
-//     module.print_info();
-
-//     module.close();
-
-//     void * iter_ptr = aggr.give_partition_start(0);
-
-//     lvl3_iterator iter(iter_ptr);
-
-//     // tuple_t test_tup;
-//     // test_tup = *iter;
-
-//     // std::cout << "TEST RES: key= " << test_tup.key << ", row id= " << test_tup.row_id << std::endl;
-
-//     // ++iter;
-//     // test_tup = *iter;
-//     // std::cout << "TEST RES 2: key= " << test_tup.key << ", row id= " << test_tup.row_id << std::endl;
-
-//     // void * iter_ptr2 = aggr.give_partition_start(3);
-//     // lvl3_iterator iter2(iter_ptr2);
-//     // test_tup = *iter2;
-//     // std::cout << "testing partition 3: key= " << test_tup.key << ", row id= " << test_tup.row_id << std::endl;
-
-//     // void * iter_ptr3 = aggr.give_partition_start(7);
-//     // lvl3_iterator iter3(iter_ptr3);
-//     // test_tup = *iter3;
-//     // std::cout << "testing partition 7: key= " << test_tup.key << ", row id= " << test_tup.row_id << std::endl;
-
-//     for (auto it : Range(iter)) {
-//         tuple_t test_tup = it;
-//         std::cout << "key= " << test_tup.key << " row= " << test_tup.row_id << std::endl;
-//     }
-
-// }
-
-// // ==== Sixth Test (with threads) ====
-// void func(int rank) {
-//     std::cout << "thread with rank: " << rank << std::endl;
-// }
-
-// int main() {
-//     std::thread t1(func, 0);
-//     std::thread t2(func, 1);
-
-//     t1.join();
-//     t2.join();
-
-//     std::cout << "done" << std::endl;
-// }
 
 // ==== Seventh Test ====
 void func(int rank, tuple_t* tup_list, int tup_list_size, GlobalAllocator& level1, aggregator& aggr) {
@@ -819,8 +559,9 @@ int main() {
 
     void * iter_ptr = aggr.give_partition_start(0);
     lvl3_iterator iter(iter_ptr);
+    std::cout << "partition 0:" << std::endl;
     for (auto it : Range(iter)) {
         tuple_t test_tup = it;
-        std::cout << "key= " << test_tup.key << " row= " << test_tup.row_id << std::endl;
+        std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
     }
 }

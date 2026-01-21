@@ -177,7 +177,7 @@ private:
     void * lvl2_mem;
     int num_threads = 2;  //6 // arbitrary for testing
 public:
-    aggregator() {
+    aggregator(int thr_count) : num_threads(thr_count) {
         // std::cout << "aggregator constructing" << std::endl;
 
         // allocating lvl3 result lists storage
@@ -251,6 +251,17 @@ public:
         // results_mem + (partition_id * sizeof(lvl3_info_node))
         // return nullptr;
         return ((char*)results_mem) + (partition_id * sizeof(lvl3_info_node));
+    }
+
+    void print_counts() {
+        int * count = (int*)counts_mem;
+        for (int i = 0; i < num_threads; i++) {
+            std::cout << "counts for thread " << i << ":" << std::endl;
+            for (int j = 0; j < num_partitions; j++) {
+                std::cout << "counts[" << j << "] = " << *count << std::endl;
+                count++;
+            }
+        }
     }
 
     ~aggregator() {
@@ -383,18 +394,40 @@ private:
         if (info_node_thread_num != num_threads-1) {
             // std::cout << "entered change array if" << std::endl;
 
-            info_node_storage_ptr = (char*)info_node_storage_ptr + (num_partitions * sizeof(lvl3_info_node));
-            lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(info_node_storage_ptr);
-            start = info->start;
-            curr_chunk_start = start;
-            end = info->current;
-            ptr = start;
-            info_node_thread_num++;
+            // info_node_storage_ptr = (char*)info_node_storage_ptr + (num_partitions * sizeof(lvl3_info_node));
+            // lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(info_node_storage_ptr);
+            // start = info->start;
+            // curr_chunk_start = start;
+            // end = info->current;
+            // ptr = start;
+            // info_node_thread_num++;
+            advance_lvl3_thread_array();
+            
+            // the following should ensure not empty array
+            // check
+            while (start == nullptr && done == false) {
+                if (info_node_thread_num != num_threads - 1) {
+                    advance_lvl3_thread_array();
+                }
+                else {
+                    done = true;
+                }
+            }
             return;
         }   
 
         // std::cout << "got out of implemented ifs" << std::endl;
         done = true;
+    }
+
+    void advance_lvl3_thread_array() {
+        info_node_storage_ptr = (char*)info_node_storage_ptr + (num_partitions * sizeof(lvl3_info_node));
+        lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(info_node_storage_ptr);
+        start = info->start;
+        curr_chunk_start = start;
+        end = info->current;
+        ptr = start;
+        info_node_thread_num++;
     }
 
 public:
@@ -406,6 +439,15 @@ public:
         end = info->current;
         ptr = start;
         done = false;
+
+        while (start == nullptr && done == false) {
+            if (info_node_thread_num != num_threads - 1) {
+                advance_lvl3_thread_array();
+            }
+            else {
+                done = true;
+            }
+        }
     }
 
     void * get_ptr() {
@@ -540,6 +582,8 @@ void func(int rank, tuple_t* tup_list, int tup_list_size, GlobalAllocator& level
 }
 
 int main() {
+    int num_thr = 3;
+
     tuple_t* l1 = (tuple_t*)malloc(2*sizeof(tuple_t));
     l1[0] = gen_tup_2(0, 1);
     l1[1] = gen_tup_2(0, 2);
@@ -548,20 +592,40 @@ int main() {
     l2[0] = gen_tup_2(0, 3);
     l2[1] = gen_tup_2(0, 4);
 
+    tuple_t* l3 = (tuple_t*)malloc(4*sizeof(tuple_t));
+    l3[0] = gen_tup_2(1, 5);
+    l3[1] = gen_tup_2(2, 6);
+    l3[2] = gen_tup_2(3, 7);
+    l3[3] = gen_tup_2(4, 8);
+
     GlobalAllocator level1;
-    aggregator aggr;
+    aggregator aggr(num_thr);
 
     std::thread t1(func, 0, l1, 2, std::ref(level1), std::ref(aggr)); // std::ref is necessary when passing references, but should not be needed on final ver
     std::thread t2(func, 1, l2, 2, std::ref(level1), std::ref(aggr));
+    std::thread t3(func, 2, l3, 4, std::ref(level1), std::ref(aggr));
 
     t1.join();
     t2.join();
+    t3.join();
 
-    void * iter_ptr = aggr.give_partition_start(0);
-    lvl3_iterator iter(iter_ptr);
-    std::cout << "partition 0:" << std::endl;
-    for (auto it : Range(iter)) {
-        tuple_t test_tup = it;
-        std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
+    // void * iter_ptr = aggr.give_partition_start(0); // passed check
+    // lvl3_iterator iter(iter_ptr);
+    // std::cout << "partition 0:" << std::endl;
+    // for (auto it : Range(iter)) {
+    //     tuple_t test_tup = it;
+    //     std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
+    // }
+
+    // aggr.print_counts(); // passed check
+
+    void *iter_ptr;
+    for (int i = 0; i < num_partitions; i++) {
+        iter_ptr = aggr.give_partition_start(i);
+        lvl3_iterator iter(iter_ptr, num_thr);
+        std::cout << "partition " << i << ":" << std::endl;
+        for (tuple_t tup : Range(iter)) {
+            std::cout << "key = " << tup.key << " row = " << tup.row_id << std::endl;
+        }
     }
 }

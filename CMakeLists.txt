@@ -65,6 +65,16 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(fmtlib)
 
+# TODO: remove
+FetchContent_Declare(
+    tbb
+    URL https://github.com/oneapi-src/oneTBB/archive/refs/tags/v2021.10.0.tar.gz
+)
+
+set(TBB_STRICT OFF)
+set(TBB_ENABLE_INSTALL OFF)
+FetchContent_MakeAvailable(tbb)
+
 FetchContent_Declare(
     duckdb
     URL https://github.com/duckdb/duckdb/archive/refs/tags/v1.2.1.tar.gz
@@ -92,6 +102,11 @@ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "ppc|powerpc|ppc64|ppc64le")
     add_compile_options(-march=native)
 endif()
 
+# Add SSE 4.2 flag for index_join.h (required for _mm_crc32_u32)
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "ppc|powerpc|ppc64|ppc64le")
+    add_compile_options(-msse4.2)
+endif()
+
 ########################################################
 # Targets
 ########################################################
@@ -117,6 +132,7 @@ add_executable(unit_tests_hash_cuckoo ${SIGMODPC_SRC} tests/unit_tests_hash.cpp 
 add_executable(build_database tests/build_database.cpp)
 add_executable(test_value tests/test_value.cpp)
 add_executable(test_columnar_index ${SIGMODPC_SRC} tests/test_columnar_index.cpp)
+add_executable(test_parallel_join ${SIGMODPC_SRC} tests/test_parallel_join.cpp)
 
 # Add bench executable and a set of hash-variant bench targets (mirror run variants)
 add_executable(bench ${SIGMODPC_SRC} tests/bench.cpp)
@@ -148,14 +164,14 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
     add_executable(fast_cuckoo ${SIGMODPC_SRC} tests/read_sql.cpp)
     add_executable(fast_stl ${SIGMODPC_SRC} tests/read_sql.cpp)
 
-    target_link_libraries(build_cache PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+    target_link_libraries(build_cache PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
     target_compile_definitions(build_cache PRIVATE TEAMOPT_USE_DUCKDB TEAMOPT_BUILD_CACHE)
 
-    target_link_libraries(fast PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
-    target_link_libraries(fast_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
-    target_link_libraries(fast_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
-    target_link_libraries(fast_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
-    target_link_libraries(fast_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser)
+    target_link_libraries(fast PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser tbb)
+    target_link_libraries(fast_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser tbb)
+    target_link_libraries(fast_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser tbb)
+    target_link_libraries(fast_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser tbb)
+    target_link_libraries(fast_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser tbb)
 
     target_compile_definitions(fast_robin PRIVATE USE_ROBIN)
     target_compile_definitions(fast_hopscotch PRIVATE USE_HOPSCOTCH)
@@ -170,51 +186,51 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_include_directories(fast_stl PRIVATE include)
 endif()
 
-target_link_libraries(run PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(run PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(run PRIVATE TEAMOPT_USE_DUCKDB)
 
 # bench linking/compile defs (mirror run)
-target_link_libraries(bench PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(bench PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(bench PRIVATE TEAMOPT_USE_DUCKDB)
 
 # Add this so unit_tests can find Catch2/fmt/etc
-target_link_libraries(unit_tests PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
 
 ########################################################
 # Executable hash variants configuration
 ########################################################
 
 # Variants for different hash implementations used in src/execute.cpp
-target_link_libraries(run_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(run_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(run_robin PRIVATE TEAMOPT_USE_DUCKDB USE_ROBIN)
 target_include_directories(run_robin PRIVATE include)
 
-target_link_libraries(run_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(run_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(run_hopscotch PRIVATE TEAMOPT_USE_DUCKDB USE_HOPSCOTCH)
 target_include_directories(run_hopscotch PRIVATE include)
 
-target_link_libraries(run_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(run_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(run_cuckoo PRIVATE TEAMOPT_USE_DUCKDB USE_CUCKOO)
 target_include_directories(run_cuckoo PRIVATE include)
 
-target_link_libraries(run_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(run_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(run_stl PRIVATE TEAMOPT_USE_DUCKDB)
 target_include_directories(run_stl PRIVATE include)
 
 # bench variants: mirror run variants (link, defs, includes)
-target_link_libraries(bench_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(bench_robin PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(bench_robin PRIVATE TEAMOPT_USE_DUCKDB USE_ROBIN)
 target_include_directories(bench_robin PRIVATE include)
 
-target_link_libraries(bench_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(bench_hopscotch PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(bench_hopscotch PRIVATE TEAMOPT_USE_DUCKDB USE_HOPSCOTCH)
 target_include_directories(bench_hopscotch PRIVATE include)
 
-target_link_libraries(bench_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(bench_cuckoo PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(bench_cuckoo PRIVATE TEAMOPT_USE_DUCKDB USE_CUCKOO)
 target_include_directories(bench_cuckoo PRIVATE include)
 
-target_link_libraries(bench_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb)
+target_link_libraries(bench_stl PRIVATE re2 fmt range-v3 nlohmann_json::nlohmann_json sqlparser duckdb tbb)
 target_compile_definitions(bench_stl PRIVATE TEAMOPT_USE_DUCKDB)
 target_include_directories(bench_stl PRIVATE include)
 
@@ -226,7 +242,7 @@ target_include_directories(bench_stl PRIVATE include)
 set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast_hopscotch fast_cuckoo fast_stl
                       unit_tests_stl unit_tests_robin unit_tests_hopscotch unit_tests_cuckoo
                       unit_tests_hash_stl unit_tests_hash_robin unit_tests_hash_hopscotch unit_tests_hash_cuckoo
-                      test_value test_columnar_index PROPERTIES
+                      test_value test_columnar_index test_parallel_join PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
@@ -244,18 +260,19 @@ set_target_properties(bench bench_robin bench_hopscotch bench_cuckoo bench_stl P
 )
 
 target_link_libraries(build_database PRIVATE fmt duckdb)
-target_link_libraries(unit_tests_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
-target_link_libraries(unit_tests_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
-target_link_libraries(unit_tests_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
-target_link_libraries(unit_tests_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
+target_link_libraries(unit_tests_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
+target_link_libraries(unit_tests_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
+target_link_libraries(unit_tests_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
 target_link_libraries(test_value PRIVATE Catch2::Catch2WithMain)
-target_link_libraries(test_columnar_index PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(test_columnar_index PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
+target_link_libraries(test_parallel_join PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
 
 # link/hash variants for unit_tests_hash
-target_link_libraries(unit_tests_hash_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
-target_link_libraries(unit_tests_hash_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
-target_link_libraries(unit_tests_hash_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
-target_link_libraries(unit_tests_hash_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(unit_tests_hash_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
+target_link_libraries(unit_tests_hash_robin PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
+target_link_libraries(unit_tests_hash_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
+target_link_libraries(unit_tests_hash_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain tbb)
 
 target_compile_definitions(unit_tests_robin PRIVATE USE_ROBIN)
 target_compile_definitions(unit_tests_hopscotch PRIVATE USE_HOPSCOTCH)
@@ -272,6 +289,7 @@ target_include_directories(unit_tests_hopscotch PRIVATE include)
 target_include_directories(unit_tests_cuckoo PRIVATE include)
 target_include_directories(test_value PRIVATE include)
 target_include_directories(test_columnar_index PRIVATE include)
+target_include_directories(test_parallel_join PRIVATE include)
 
 # include for hash tests
 target_include_directories(unit_tests_hash_stl PRIVATE include)

@@ -1,6 +1,7 @@
 #include <hardware.h>
 #include <plan.h>
 #include <table.h>
+#include <tbb/concurrent_unordered_map.h> // TODO: remove
 #include "index_join.h"
 
 namespace Contest {
@@ -31,7 +32,7 @@ ExecuteResult execute_hash_join(const Plan&          plan,
         .right_col                           = join.right_attr,
         .output_attrs                        = output_attrs};
 
-    join_algorithm.run();
+    join_algorithm.run_parallel();
     return join_algorithm.results;
 }
 

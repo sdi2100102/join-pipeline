@@ -349,7 +349,7 @@ public:
     }
 
     void consume(tuple_t tuple) {
-        int patrition_bits = 64 - __builtin_ctzll(num_partitions); // change to log as written in paper
+        int patrition_bits = 64 - __builtin_ctzll(num_partitions); // change to log as written in paper // this is the shift (note, the shift could actually be different)
         uint64_t pos = tuple.hash >> patrition_bits;
 
         if (level3[pos].freeSpace() < sizeof(tuple_t)) {
@@ -395,6 +395,7 @@ public:
 class lvl3_iterator {
 private:
     void * info_node_storage_ptr;
+    void * reset_save_ptr;
     int info_node_thread_num;
     int num_threads;
 
@@ -470,8 +471,7 @@ private:
         info_node_thread_num++;
     }
 
-public:
-    lvl3_iterator(void * first_ptr, int thread_count=2) : info_node_storage_ptr(first_ptr), num_threads(thread_count) {
+    void init_iter(void * first_ptr) {
         info_node_thread_num = 0;
         lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(first_ptr);
         start = info->start;
@@ -488,6 +488,11 @@ public:
                 done = true;
             }
         }
+    }
+
+public:
+    lvl3_iterator(void * first_ptr, int thread_count=2) : info_node_storage_ptr(first_ptr), reset_save_ptr(first_ptr), num_threads(thread_count) {
+        init_iter(first_ptr);
     }
 
     void * get_ptr() {
@@ -507,6 +512,10 @@ public:
     tuple_t operator*(){
         tuple_t *tup = reinterpret_cast<tuple_t*>(ptr);
         return *tup;
+    }
+
+    void reset() {
+        init_iter(reset_save_ptr);
     }
 };
 
@@ -530,7 +539,69 @@ public:
 
 
 
+// ********************
+// *                  *
+// *   Post Process   *
+// *                  *
+// ********************
 
+// note: from what i understand, shift should be 64 - log(num_partitions), so that it can shift the values to the top bits.
+// in this test file, num_partitons = 16, so 4 bits. meaning the shift should be 60, to shift all values to the top 4 bits.
+
+// TODO!!!
+uint64_t compute_tag(uint64_t hash) {
+    return 0;
+}
+
+uint64_t SHIFT = 60; // for now, i will keep 16 directory buckets, so shift is 60.
+class data_placeholder {
+private:
+    // uint64_t directory[1 << (64 - shift)];
+    uint64_t shift;
+    std::unique_ptr<uint64_t[]> directory;
+    size_t tuple_storage_size;
+    void * tuple_storage;
+    // lvl3_iterator array
+    lvl3_iterator * partition_tuples;
+public:
+    data_placeholder(size_t size, lvl3_iterator *tups, uint64_t sh = SHIFT) : tuple_storage_size(size), partition_tuples(tups), shift(sh), directory(std::make_unique<uint64_t[]>(1 << (64 - shift))) {
+        // mmap tuple storage
+        void *mem = mmap(NULL, tuple_storage_size * sizeof(tuple_t), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (mem == MAP_FAILED) {
+            perror("mmap2");
+        }
+        int *arr = (int*)mem;
+        arr[0] = 0;
+        tuple_storage = mem;
+    }
+
+    // paper: "prev count is the total tuple count of previous partitions"
+    // i might be able to initialize it somewhere and keep it internal by declaring it static
+    void post_process_build(uint64_t partition, uint64_t prev_count) {
+        for (tuple_t tuple : Range(partition_tuples[partition])) {
+            uint64_t slot = tuple.hash >> shift;
+            directory[slot] += sizeof(tuple_t) << 16; // ???
+            directory[slot] |= compute_tag(tuple.hash);
+        }
+
+        uint64_t cur = (uint64_t)((tuple_t *)tuple_storage + prev_count);
+        uint64_t k = 64 - shift;
+        uint64_t start = (partition << k) / num_partitions;
+        uint64_t end = ((partition + 1) << k) / num_partitions;
+        for (uint64_t i = start; i < end; ++i) {
+            uint64_t val = directory[i] >> 16;
+            directory[i] = (cur << 16) | ((uint16_t)directory[i]);
+            cur += val;
+        }
+        // reset tuple iterator somehow !!!
+        for (tuple_t tuple : Range(partition_tuples[partition])) {
+            uint64_t slot = tuple.hash >> shift;
+            tuple_t *target = (tuple_t*)(directory[slot] >> 16);
+            *target = tuple;
+            directory[slot] += sizeof(tuple_t) << 16;
+        }
+    }
+};
 
 
 
@@ -649,25 +720,33 @@ void func(int rank, tuple_t* tup_list, int tup_list_size, GlobalAllocator& level
 //     t2.join();
 //     t3.join();
 
-//     // void * iter_ptr = aggr.give_partition_start(0); // passed check
-//     // lvl3_iterator iter(iter_ptr);
-//     // std::cout << "partition 0:" << std::endl;
-//     // for (auto it : Range(iter)) {
-//     //     tuple_t test_tup = it;
-//     //     std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
-//     // }
+//     void * iter_ptr = aggr.give_partition_start(0); // passed check
+//     lvl3_iterator iter(iter_ptr);
+//     std::cout << "partition 0:" << std::endl;
+//     for (auto it : Range(iter)) {
+//         tuple_t test_tup = it;
+//         std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
+//     }
+
+//     iter.reset();
+//     std::cout << "again after reset:" << std::endl;
+//     for (auto it : Range(iter)) {
+//         tuple_t test_tup = it;
+//         std::cout << "key = " << test_tup.key << " row = " << test_tup.row_id << std::endl;
+//     }
+
 
 //     // aggr.print_counts(); // passed check
 
-//     void *iter_ptr;
-//     for (int i = 0; i < num_partitions; i++) {
-//         iter_ptr = aggr.give_partition_start(i);
-//         lvl3_iterator iter(iter_ptr, num_thr);
-//         std::cout << "partition " << i << ":" << std::endl;
-//         for (tuple_t tup : Range(iter)) {
-//             std::cout << "key = " << tup.key << " row = " << tup.row_id << std::endl;
-//         }
-//     }
+//     // void *iter_ptr;
+//     // for (int i = 0; i < num_partitions; i++) {
+//     //     iter_ptr = aggr.give_partition_start(i);
+//     //     lvl3_iterator iter(iter_ptr, num_thr);
+//     //     std::cout << "partition " << i << ":" << std::endl;
+//     //     for (tuple_t tup : Range(iter)) {
+//     //         std::cout << "key = " << tup.key << " row = " << tup.row_id << std::endl;
+//     //     }
+//     // }
 
 //     // memory deallocation
 //     free(l1);

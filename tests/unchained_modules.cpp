@@ -11,6 +11,7 @@
 
 #include <vector> // used for verifier. TODO: remove after testing
 #include <thread>
+#include <random> // used for tag calculation
 
 #define LOAD_FACTOR 0.65 // as mention in the paper
 
@@ -350,7 +351,7 @@ public:
 
     void consume(tuple_t tuple) {
         int patrition_bits = 64 - __builtin_ctzll(num_partitions); // change to log as written in paper // this is the shift (note, the shift could actually be different)
-        uint64_t pos = tuple.hash >> patrition_bits;
+        uint64_t pos = tuple.hash >> patrition_bits; // shift by 60 for num_partitions = 16: 4bits
 
         if (level3[pos].freeSpace() < sizeof(tuple_t)) {
             if (level2.freeSpace() < sizeof(ChunkB)) {
@@ -548,10 +549,6 @@ public:
 // note: from what i understand, shift should be 64 - log(num_partitions), so that it can shift the values to the top bits.
 // in this test file, num_partitons = 16, so 4 bits. meaning the shift should be 60, to shift all values to the top 4 bits.
 
-// TODO!!!
-uint64_t compute_tag(uint64_t hash) {
-    return 0;
-}
 
 uint64_t SHIFT = 60; // for now, i will keep 16 directory buckets, so shift is 60.
 class data_placeholder {
@@ -563,6 +560,21 @@ private:
     void * tuple_storage;
     // lvl3_iterator array
     lvl3_iterator * partition_tuples;
+
+    // Credit to efthimi
+    uint16_t tags[1 << 11]; // Precalculated 4 bit Bloom filter tags
+    void precalc_tags() { 
+        uint16_t idx = 0;
+        for (int a = 0; a < 13; ++a)
+            for (int b = a + 1; b < 14; ++b)
+                for (int c = b + 1; c < 15; ++c)
+                    for (int d = c + 1; d < 16; ++d)
+                        tags[idx++] = static_cast<uint16_t>((1u << a) | (1u << b) | (1u << c) | (1u << d));
+        std::mt19937 rng(1337);
+        std::uniform_int_distribution<int> dist(0, idx - 1);
+        while (idx < (1 << 11)) tags[idx++] = tags[dist(rng)];
+    }
+
 public:
     data_placeholder(size_t size, lvl3_iterator *tups, uint64_t sh = SHIFT) : tuple_storage_size(size), partition_tuples(tups), shift(sh), directory(std::make_unique<uint64_t[]>(1 << (64 - shift))) {
         // mmap tuple storage
@@ -575,12 +587,19 @@ public:
         tuple_storage = mem;
     }
 
+    uint16_t compute_tag(uint64_t hash) {
+        // return 0;
+        uint16_t slot = ((uint32_t)hash >> (32 - 11));
+        return tags[slot];
+    }
+
     // paper: "prev count is the total tuple count of previous partitions"
     // i might be able to initialize it somewhere and keep it internal by declaring it static
+    // nevermind, we will use the counts for thread compatible usage
     void post_process_build(uint64_t partition, uint64_t prev_count) {
         for (tuple_t tuple : Range(partition_tuples[partition])) {
             uint64_t slot = tuple.hash >> shift;
-            directory[slot] += sizeof(tuple_t) << 16; // ???
+            directory[slot] += sizeof(tuple_t) << 16; // ??? // should the directory start at the begining of tuple storage?
             directory[slot] |= compute_tag(tuple.hash);
         }
 
@@ -593,7 +612,9 @@ public:
             directory[i] = (cur << 16) | ((uint16_t)directory[i]);
             cur += val;
         }
-        // reset tuple iterator somehow !!!
+        // reset tuple iterator
+        // note: lvl3 iterators were writen for one time iteration, so we have to reset them here
+        partition_tuples[partition].reset();
         for (tuple_t tuple : Range(partition_tuples[partition])) {
             uint64_t slot = tuple.hash >> shift;
             tuple_t *target = (tuple_t*)(directory[slot] >> 16);

@@ -328,7 +328,7 @@ ColumnarTable Table::from_csv(const std::vector<Attribute>& attributes,
         ret.columns.emplace_back(column->type);
     }
     std::atomic_size_t ret_rows;
-    auto               task = [&table, &ret, &results, &ret_rows](size_t begin, size_t end) {
+    auto               task = [&table, &ret, &results, &ret_rows](size_t begin, size_t end, size_t) {
         for (size_t column_idx = begin; column_idx < end; ++column_idx) {
             auto* column = table.columns[column_idx];
             switch (column->type) {
@@ -387,7 +387,7 @@ std::vector<std::vector<Data>> Table::copy_scan(const ColumnarTable& table,
     std::vector<std::vector<Data>> results(table.num_rows,
         std::vector<Data>(output_attrs.size(), std::monostate{}));
     std::vector<DataType>          types(table.columns.size());
-    auto task = [&](size_t begin, size_t end) {
+    auto task = [&](size_t begin, size_t end, size_t) {
         size_t col_pap = 0;
         for (size_t column_idx = begin; column_idx < end; ++column_idx) {
             size_t in_col_idx = std::get<0>(output_attrs[column_idx]);
@@ -515,7 +515,7 @@ Table Table::from_columnar(const ColumnarTable& table) {
     std::vector<std::vector<Data>> results(table.num_rows,
         std::vector<Data>(table.columns.size(), std::monostate{}));
     std::vector<DataType>          types(table.columns.size());
-    auto task = [&](size_t begin, size_t end) {
+    auto task = [&](size_t begin, size_t end, size_t) {
         for (size_t column_idx = begin; column_idx < end; ++column_idx) {
             auto& column = table.columns[column_idx];
             types[column_idx] = column.type;

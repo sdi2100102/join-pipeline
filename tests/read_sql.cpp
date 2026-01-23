@@ -1259,7 +1259,7 @@ bool compare(duckdb::MaterializedQueryResult& duckdb_results, const ColumnarTabl
     sort(duckdb_table);
     sort(result_table.table());
     std::vector<uint8_t> booleans(num_rows, 0);
-    auto task = [&](size_t begin, size_t end) {
+    auto task = [&](size_t begin, size_t end, size_t) {
         for (size_t i = begin; i < end; ++i) {
             booleans[i] = uint8_t(result_table.table()[i] == duckdb_table[i]);
         }
@@ -1295,7 +1295,7 @@ bool compare_withcache(const ColumnarTable& expected, const ColumnarTable& resul
     sort(results_table.table());
 
     std::vector<uint8_t> booleans(num_rows, 0);
-    auto task = [&](size_t begin, size_t end) {
+    auto task = [&](size_t begin, size_t end, size_t) {
         for (size_t i = begin; i < end; ++i) {
             booleans[i] = uint8_t(results_table.table()[i] == expected_table.table()[i]);
         }

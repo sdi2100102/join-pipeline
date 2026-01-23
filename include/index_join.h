@@ -247,7 +247,7 @@ struct IndexJoin {
 		// Thread-local hash tables
 		std::vector<std::unordered_map<int32_t, std::vector<size_t>>> thread_hash_tables(num_build_pages);
 
-		auto build_task = [&](size_t begin, size_t end) {
+		auto build_task = [&](size_t begin, size_t end, size_t thread_rank) {
 			for (size_t page_idx = begin; page_idx < end; ++page_idx) {
 				auto* page = build_column.pages[page_idx]->data;
 				auto page_num_rows = *reinterpret_cast<uint16_t*>(page);
@@ -300,7 +300,7 @@ struct IndexJoin {
 		// Thread-local matches
 		std::vector<std::vector<BatchEmitter::RowId>> thread_matches(num_pages);
 
-		auto task = [&](size_t begin, size_t end) {
+		auto task = [&](size_t begin, size_t end, size_t) {
 			for (size_t page_idx = begin; page_idx < end; ++page_idx) {
 				auto* page = probe_column.pages[page_idx]->data;
 				auto page_num_rows = *reinterpret_cast<uint16_t*>(page);

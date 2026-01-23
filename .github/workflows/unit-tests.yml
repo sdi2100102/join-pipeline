@@ -23,7 +23,7 @@ jobs:
       run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
     - name: Build all targets
-      run: cmake --build build -- -j
+      run: cmake --build build -j 2
 
     - name: Run unit_tests (default)
       run: ./build/unit_tests

@@ -635,6 +635,11 @@ public:
         // std::cout << "starting ptr: " << tuple_storage << std::endl;
         // std::cout << "expected: " << (tuple_t*)tuple_storage + 5 << std::endl; // check passed now
     }
+
+    // debbuging function
+    void * expose_tuple_storage() {
+        return tuple_storage;
+    }
 };
 
 
@@ -837,5 +842,18 @@ int main() {
         iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_thr);
     }
     data_placeholder data(60, iters);
-    data.post_process_build(0, 0);
+    // data.post_process_build(0, 0);
+
+    int total_counts = 0;
+    for (int i = 0; i < num_partitions; i++) {
+        data.post_process_build(i, total_counts);
+        total_counts += counts[i];
+    }
+    // by this point, the directory and tuple storage should be complete
+
+    tuple_t * tup_stor = (tuple_t*)data.expose_tuple_storage();
+    std::cout << "tuple storage: " << std::endl;
+    for (int i = 0; i < 60; i++) {
+        std::cout << "pos " << i << ": key = " << tup_stor[i].key << ", row = " << tup_stor[i].row_id << std::endl;
+    }
 }

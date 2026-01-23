@@ -473,6 +473,7 @@ private:
     }
 
     void init_iter(void * first_ptr) {
+        info_node_storage_ptr = first_ptr;
         info_node_thread_num = 0;
         lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(first_ptr);
         start = info->start;
@@ -585,6 +586,8 @@ public:
         int *arr = (int*)mem;
         arr[0] = 0;
         tuple_storage = mem;
+
+        precalc_tags();
     }
 
     uint16_t compute_tag(uint64_t hash) {
@@ -602,6 +605,10 @@ public:
             directory[slot] += sizeof(tuple_t) << 16; // ??? // should the directory start at the begining of tuple storage?
             directory[slot] |= compute_tag(tuple.hash);
         }
+
+        // Test function: for current main test, partition 0 has 5 tuples. 
+        // at this point, directory[0] >> 16 should have 5*sizeof(tuple_t) = 120.
+        // std::cout << "resulting directory slot before ptrs: " << directory[0] << std::endl; // check passed
 
         uint64_t cur = (uint64_t)((tuple_t *)tuple_storage + prev_count);
         uint64_t k = 64 - shift;
@@ -621,6 +628,12 @@ public:
             *target = tuple;
             directory[slot] += sizeof(tuple_t) << 16;
         }
+
+        // Test function
+        // directory[0] >> 16 should hold the starting ptr of tuple storage, shifted by 5 tuple_t pointers
+        // std::cout << "dir slot at end: " << directory[0] << std::endl;
+        // std::cout << "starting ptr: " << tuple_storage << std::endl;
+        // std::cout << "expected: " << (tuple_t*)tuple_storage + 5 << std::endl; // check passed now
     }
 };
 
@@ -817,4 +830,12 @@ int main() {
     for (int i = 0; i < num_partitions; i++) {
         std::cout << "partintion " << i << " has " << counts[i] << " tuples" << std::endl;
     }
+
+    // testing post process funcs
+    lvl3_iterator * iters = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
+    for (int i = 0; i < num_partitions; i++) {
+        iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_thr);
+    }
+    data_placeholder data(60, iters);
+    data.post_process_build(0, 0);
 }

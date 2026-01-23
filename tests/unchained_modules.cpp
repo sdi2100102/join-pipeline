@@ -640,6 +640,48 @@ public:
     void * expose_tuple_storage() {
         return tuple_storage;
     }
+
+    // **********
+    // * Lookup *
+    // **********
+    // to be made private, except for lookup
+    bool could_contain(uint16_t entry, uint64_t hash) {
+        uint16_t slot = ((uint32_t)hash) >> (32-11);
+        uint16_t tag = tags[slot];
+        return !(tag & ~entry);
+    }
+
+    // dummy produce to test
+    // TODO: implement
+    void produce(tuple_t *tup) {
+        std::cout << "produced tuple: key = " << tup->key << ", row = " << tup->row_id << std::endl;
+    }
+
+    void produce_matches(int32_t key, uint64_t slot, uint64_t entry) {
+        tuple_t *start;
+        if (slot == 0) {
+            start = (tuple_t*)tuple_storage;
+        }
+        else {
+            start = (tuple_t *)(directory[slot-1] >> 16); // maybe an if for slot = 0?
+        }
+        tuple_t *end = (tuple_t*)(entry >> 16);
+        
+        for (tuple_t *cur = start; cur != end; ++cur) {
+            if (cur->key == key) {
+                produce(cur);
+            }
+        }
+    }
+
+    void lookup(int32_t key, uint64_t hash) {
+        uint64_t slot = hash >> shift;
+        uint64_t entry = directory[slot];
+        if (!could_contain((uint16_t)entry, hash)) {
+            return;
+        }
+        produce_matches(key, slot, entry);
+    }
 };
 
 
@@ -804,7 +846,12 @@ int main() {
     for (int i = 0; i < num_thr; i++) {
         l[i] = (tuple_t*)malloc(per_thread*sizeof(tuple_t));
         for (int j = 0; j < per_thread; j++) {
-            l[i][j] = gen_tup_2(num, num);
+            if (num == 58) {
+                l[i][j] = gen_tup_2(10, num);
+            }
+            else {
+                l[i][j] = gen_tup_2(num, num);
+            }
             num++;
         }
     }
@@ -831,10 +878,11 @@ int main() {
         }
     }
 
+    // // print counts from aggregator
     int * counts = aggr.produce_results();
-    for (int i = 0; i < num_partitions; i++) {
-        std::cout << "partintion " << i << " has " << counts[i] << " tuples" << std::endl;
-    }
+    // for (int i = 0; i < num_partitions; i++) {
+    //     std::cout << "partintion " << i << " has " << counts[i] << " tuples" << std::endl;
+    // }
 
     // testing post process funcs
     lvl3_iterator * iters = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
@@ -851,9 +899,12 @@ int main() {
     }
     // by this point, the directory and tuple storage should be complete
 
-    tuple_t * tup_stor = (tuple_t*)data.expose_tuple_storage();
-    std::cout << "tuple storage: " << std::endl;
-    for (int i = 0; i < 60; i++) {
-        std::cout << "pos " << i << ": key = " << tup_stor[i].key << ", row = " << tup_stor[i].row_id << std::endl;
-    }
+    // // print all tuples from tuple storage
+    // tuple_t * tup_stor = (tuple_t*)data.expose_tuple_storage();
+    // std::cout << "tuple storage: " << std::endl;
+    // for (int i = 0; i < 60; i++) {
+    //     std::cout << "pos " << i << ": key = " << tup_stor[i].key << ", row = " << tup_stor[i].row_id << std::endl;
+    // }
+
+    data.lookup(10, hash32(10, 0));
 }

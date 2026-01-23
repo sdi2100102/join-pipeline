@@ -234,9 +234,7 @@ public:
     }
 
     void collect_module_info(void * memory_position, int lvl3_num, void * start, void * current) {
-        // store [info] node on [memory_position] (start of threads memory slot) shifted by [lvl3_num] number of info sizes
         lvl3_info_node * info_nodes = (lvl3_info_node *)memory_position;
-        // TODO: change the following two commands to a pointer shift ?
         info_nodes[lvl3_num].start = start;
         info_nodes[lvl3_num].current = current;
     }
@@ -280,13 +278,8 @@ public:
 
     }
 
+    // must ensure this is called after every component that uses the mmap'ed memory
     ~aggregator() {
-        // probably nothing 
-        // OR: free the memory chain of lvl2 chunks (DO NOT, this will break the results)
-        // ok, do free the memory, but after the iterators have finished (after post proccess)
-        // this should be handled by the main unchained hashtable class
-
-        // this seems to work. TODO: check further
         munmap(results_mem, num_partitions * num_threads * sizeof(lvl3_info_node));
         munmap(counts_mem, num_partitions * num_threads * sizeof(int));
         
@@ -335,7 +328,7 @@ private:
     std::unique_ptr<BumpAlloc[]> level3;
     std::unique_ptr<size_t[]> counts;
     int num_partitions;
-    void * memory_position; // start of memory slot on aggregator. TODO: handle reservation
+    void * memory_position; // start of memory slot on aggregator.
     aggregator &aggr;
 
     int module_id; // thread rank
@@ -411,42 +404,25 @@ private:
         // std::cout << "entered move to next" << std::endl;
 
         // if the level3 array has not ended
-        // printf("curr pointer is: %p\n", ptr);
         ptr = (char*)ptr + sizeof(tuple_t); 
         if (ptr != end) {
-            // std::cout << "entered same array if" << std::endl;
             // if there is space in the current chunk
-            if (ptr != ((char*)curr_chunk_start + sizeof(ChunkB) - 8)) { // maybe [- sizeof(tuple_t)] ?
-                // std::cout << "in same chunk" << std::endl;
-                // ptr = (char*)ptr + sizeof(tuple_t); // CHECK!
+            if (ptr != ((char*)curr_chunk_start + sizeof(ChunkB) - 8)) {
                 return;
             }
 
             // else move to next chunk
-            // std::cout << "moving to next chunk" << std::endl;
             ChunkB *next = reinterpret_cast<ChunkB*>((char*)curr_chunk_start + sizeof(ChunkB) - 8);
-            // printf("attempting to retrieve pointer from address: %p\n", next);
-            ptr = *(ChunkB**)next; // is this correct?
-            // printf("new pointer is: %p\n", ptr);
+            ptr = *(ChunkB**)next;
             curr_chunk_start = ptr;
             return;
         }
 
         // else move to next level3 array (for level3 of the same index)
         if (info_node_thread_num != num_threads-1) {
-            // std::cout << "entered change array if" << std::endl;
-
-            // info_node_storage_ptr = (char*)info_node_storage_ptr + (num_partitions * sizeof(lvl3_info_node));
-            // lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(info_node_storage_ptr);
-            // start = info->start;
-            // curr_chunk_start = start;
-            // end = info->current;
-            // ptr = start;
-            // info_node_thread_num++;
             advance_lvl3_thread_array();
             
             // the following should ensure not empty array
-            // check
             while (start == nullptr && done == false) {
                 if (info_node_thread_num != num_threads - 1) {
                     advance_lvl3_thread_array();
@@ -458,10 +434,11 @@ private:
             return;
         }   
 
-        // std::cout << "got out of implemented ifs" << std::endl;
+        // end of all tuples (in specific partition)
         done = true;
     }
 
+    // move to start of next lvl3 array for specific partition
     void advance_lvl3_thread_array() {
         info_node_storage_ptr = (char*)info_node_storage_ptr + (num_partitions * sizeof(lvl3_info_node));
         lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(info_node_storage_ptr);
@@ -472,7 +449,7 @@ private:
         info_node_thread_num++;
     }
 
-    void init_iter(void * first_ptr) {
+    void init_iter(void * first_ptr) { // also used for reset
         info_node_storage_ptr = first_ptr;
         info_node_thread_num = 0;
         lvl3_info_node *info = reinterpret_cast<lvl3_info_node*>(first_ptr);
@@ -522,7 +499,7 @@ public:
 };
 
 // wraper class to allow range itteration.
-// this should only be used once, with the iterator being in its starting position
+// this class can be used with an iterator after it's creation or after a reset.
 class Range{
 private:
     lvl3_iterator source;
@@ -550,17 +527,17 @@ public:
 // note: from what i understand, shift should be 64 - log(num_partitions), so that it can shift the values to the top bits.
 // in this test file, num_partitons = 16, so 4 bits. meaning the shift should be 60, to shift all values to the top 4 bits.
 
-
 uint64_t SHIFT = 60; // for now, i will keep 16 directory buckets, so shift is 60.
 class data_placeholder {
 private:
-    // uint64_t directory[1 << (64 - shift)];
+
     uint64_t shift;
     std::unique_ptr<uint64_t[]> directory;
     size_t tuple_storage_size;
     void * tuple_storage;
+
     // lvl3_iterator array
-    lvl3_iterator * partition_tuples;
+    lvl3_iterator * partition_tuples; // todo: change to unique_ptr?
 
     // Credit to efthimi
     uint16_t tags[1 << 11]; // Precalculated 4 bit Bloom filter tags
@@ -576,75 +553,7 @@ private:
         while (idx < (1 << 11)) tags[idx++] = tags[dist(rng)];
     }
 
-public:
-    data_placeholder(size_t size, lvl3_iterator *tups, uint64_t sh = SHIFT) : tuple_storage_size(size), partition_tuples(tups), shift(sh), directory(std::make_unique<uint64_t[]>(1 << (64 - shift))) {
-        // mmap tuple storage
-        void *mem = mmap(NULL, tuple_storage_size * sizeof(tuple_t), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-        if (mem == MAP_FAILED) {
-            perror("mmap2");
-        }
-        int *arr = (int*)mem;
-        arr[0] = 0;
-        tuple_storage = mem;
 
-        precalc_tags();
-    }
-
-    uint16_t compute_tag(uint64_t hash) {
-        // return 0;
-        uint16_t slot = ((uint32_t)hash >> (32 - 11));
-        return tags[slot];
-    }
-
-    // paper: "prev count is the total tuple count of previous partitions"
-    // i might be able to initialize it somewhere and keep it internal by declaring it static
-    // nevermind, we will use the counts for thread compatible usage
-    void post_process_build(uint64_t partition, uint64_t prev_count) {
-        for (tuple_t tuple : Range(partition_tuples[partition])) {
-            uint64_t slot = tuple.hash >> shift;
-            directory[slot] += sizeof(tuple_t) << 16; // ??? // should the directory start at the begining of tuple storage?
-            directory[slot] |= compute_tag(tuple.hash);
-        }
-
-        // Test function: for current main test, partition 0 has 5 tuples. 
-        // at this point, directory[0] >> 16 should have 5*sizeof(tuple_t) = 120.
-        // std::cout << "resulting directory slot before ptrs: " << directory[0] << std::endl; // check passed
-
-        uint64_t cur = (uint64_t)((tuple_t *)tuple_storage + prev_count);
-        uint64_t k = 64 - shift;
-        uint64_t start = (partition << k) / num_partitions;
-        uint64_t end = ((partition + 1) << k) / num_partitions;
-        for (uint64_t i = start; i < end; ++i) {
-            uint64_t val = directory[i] >> 16;
-            directory[i] = (cur << 16) | ((uint16_t)directory[i]);
-            cur += val;
-        }
-        // reset tuple iterator
-        // note: lvl3 iterators were writen for one time iteration, so we have to reset them here
-        partition_tuples[partition].reset();
-        for (tuple_t tuple : Range(partition_tuples[partition])) {
-            uint64_t slot = tuple.hash >> shift;
-            tuple_t *target = (tuple_t*)(directory[slot] >> 16);
-            *target = tuple;
-            directory[slot] += sizeof(tuple_t) << 16;
-        }
-
-        // Test function
-        // directory[0] >> 16 should hold the starting ptr of tuple storage, shifted by 5 tuple_t pointers
-        // std::cout << "dir slot at end: " << directory[0] << std::endl;
-        // std::cout << "starting ptr: " << tuple_storage << std::endl;
-        // std::cout << "expected: " << (tuple_t*)tuple_storage + 5 << std::endl; // check passed now
-    }
-
-    // debbuging function
-    void * expose_tuple_storage() {
-        return tuple_storage;
-    }
-
-    // **********
-    // * Lookup *
-    // **********
-    // to be made private, except for lookup
     bool could_contain(uint16_t entry, uint64_t hash) {
         uint16_t slot = ((uint32_t)hash) >> (32-11);
         uint16_t tag = tags[slot];
@@ -674,6 +583,60 @@ public:
         }
     }
 
+public:
+    data_placeholder(size_t size, lvl3_iterator *tups, uint64_t sh = SHIFT) : tuple_storage_size(size), partition_tuples(tups), shift(sh), directory(std::make_unique<uint64_t[]>(1 << (64 - shift))) {
+        
+        // mmap tuple storage
+        void *mem = mmap(NULL, tuple_storage_size * sizeof(tuple_t), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (mem == MAP_FAILED) {
+            perror("mmap2");
+        }
+        int *arr = (int*)mem;
+        arr[0] = 0;
+        tuple_storage = mem;
+
+        precalc_tags();
+    }
+
+    uint16_t compute_tag(uint64_t hash) {
+        uint16_t slot = ((uint32_t)hash >> (32 - 11));
+        return tags[slot];
+    }
+
+    void post_process_build(uint64_t partition, uint64_t prev_count) {
+        for (tuple_t tuple : Range(partition_tuples[partition])) {
+            uint64_t slot = tuple.hash >> shift;
+            directory[slot] += sizeof(tuple_t) << 16;
+            directory[slot] |= compute_tag(tuple.hash);
+        }
+
+        uint64_t cur = (uint64_t)((tuple_t *)tuple_storage + prev_count);
+        uint64_t k = 64 - shift;
+        uint64_t start = (partition << k) / num_partitions;
+        uint64_t end = ((partition + 1) << k) / num_partitions;
+        for (uint64_t i = start; i < end; ++i) {
+            uint64_t val = directory[i] >> 16;
+            directory[i] = (cur << 16) | ((uint16_t)directory[i]);
+            cur += val;
+        }
+
+        // reset tuple iterator
+        // note: lvl3 iterators were writen for one time iteration, so we have to reset them here
+        partition_tuples[partition].reset();
+        for (tuple_t tuple : Range(partition_tuples[partition])) {
+            uint64_t slot = tuple.hash >> shift;
+            tuple_t *target = (tuple_t*)(directory[slot] >> 16);
+            *target = tuple;
+            directory[slot] += sizeof(tuple_t) << 16;
+        }
+    }
+
+    // debbuging function
+    void * expose_tuple_storage() {
+        return tuple_storage;
+    }
+
+
     void lookup(int32_t key, uint64_t hash) {
         uint64_t slot = hash >> shift;
         uint64_t entry = directory[slot];
@@ -683,6 +646,185 @@ public:
         produce_matches(key, slot, entry);
     }
 };
+
+
+
+
+
+//  =======================
+// |***********************|
+// |*                     *|
+// |*   Unchained Class   *|
+// |*                     *|
+// |***********************|
+//  =======================
+
+class Unchained_Hashtable {
+private:
+    int num_threads;
+    int num_consume_partitions;
+    int num_dir_partitions;
+
+    uint64_t shift;
+    std::unique_ptr<uint64_t[]> directory;
+    // std::unique_ptr<lvl3_iterator[]> partition_tuples;
+    lvl3_iterator * partition_tuples;
+    size_t tuple_storage_size;
+    void * tuple_storage;
+
+    // Credit to efthimi
+    uint16_t tags[1 << 11]; // Precalculated 4 bit Bloom filter tags
+    void precalc_tags() { 
+        uint16_t idx = 0;
+        for (int a = 0; a < 13; ++a)
+            for (int b = a + 1; b < 14; ++b)
+                for (int c = b + 1; c < 15; ++c)
+                    for (int d = c + 1; d < 16; ++d)
+                        tags[idx++] = static_cast<uint16_t>((1u << a) | (1u << b) | (1u << c) | (1u << d));
+        std::mt19937 rng(1337);
+        std::uniform_int_distribution<int> dist(0, idx - 1);
+        while (idx < (1 << 11)) tags[idx++] = tags[dist(rng)];
+    }
+
+    void post_process_build(uint64_t partition, uint64_t prev_count) {
+        
+        for (tuple_t tuple : Range(partition_tuples[partition])) {
+            uint64_t slot = tuple.hash >> shift;
+            directory[slot] += sizeof(tuple_t) << 16;
+            directory[slot] |= compute_tag(tuple.hash);
+        }
+
+        uint64_t cur = (uint64_t)((tuple_t *)tuple_storage + prev_count);
+        uint64_t k = 64 - shift;
+        uint64_t start = (partition << k) / num_partitions;
+        uint64_t end = ((partition + 1) << k) / num_partitions;
+        for (uint64_t i = start; i < end; ++i) {
+            uint64_t val = directory[i] >> 16;
+            directory[i] = (cur << 16) | ((uint16_t)directory[i]);
+            cur += val;
+        }
+
+        // reset tuple iterator
+        // note: lvl3 iterators were writen for one time iteration, so we have to reset them here
+        partition_tuples[partition].reset();
+        for (tuple_t tuple : Range(partition_tuples[partition])) {
+            uint64_t slot = tuple.hash >> shift;
+            tuple_t *target = (tuple_t*)(directory[slot] >> 16);
+            *target = tuple;
+            directory[slot] += sizeof(tuple_t) << 16;
+        }
+    }
+
+    bool could_contain(uint16_t entry, uint64_t hash) {
+        uint16_t slot = ((uint32_t)hash) >> (32-11);
+        uint16_t tag = tags[slot];
+        return !(tag & ~entry);
+    }
+
+    // dummy produce to test
+    // TODO: implement
+    void produce(tuple_t *tup) {
+        std::cout << "produced tuple: key = " << tup->key << ", row = " << tup->row_id << std::endl;
+    }
+
+    void produce_matches(int32_t key, uint64_t slot, uint64_t entry) {
+        tuple_t *start;
+        if (slot == 0) {
+            start = (tuple_t*)tuple_storage;
+        }
+        else {
+            start = (tuple_t *)(directory[slot-1] >> 16); // maybe an if for slot = 0?
+        }
+        tuple_t *end = (tuple_t*)(entry >> 16);
+        
+        for (tuple_t *cur = start; cur != end; ++cur) {
+            if (cur->key == key) {
+                produce(cur);
+            }
+        }
+    }
+
+public:
+    GlobalAllocator level1;
+    aggregator aggr;
+
+    // both num_consume_partitions and num_directory_partitions MUST be powers of 2
+    Unchained_Hashtable(int num_thr, int partitions_consume, int partitions_dir) : num_threads(num_thr), num_consume_partitions(partitions_consume), num_dir_partitions(partitions_dir), aggr(num_thr) {
+        // shift = 60;
+        shift = 64 - __builtin_ctzll(num_dir_partitions);
+    }
+
+    void end_collection() {
+        int * counts = aggr.produce_results();
+
+        lvl3_iterator * iters = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
+        for (int i = 0; i < num_partitions; i++) {
+            iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads);
+        }
+
+        tuple_storage_size = 0;
+        for (int i = 0; i < num_partitions; i++) {
+            tuple_storage_size += counts[i];
+        }
+
+        
+        // directory(std::make_unique<uint64_t[]>(1 << (64 - shift)))
+        directory = std::make_unique<uint64_t[]>(1 << (64 - shift));
+        
+        partition_tuples = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
+        // partition_tuples = std::make_unique<lvl3_iterator[]>(num_partitions);
+        for (int i = 0; i < num_partitions; i++) {
+            partition_tuples[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads);
+        }
+        
+        // mmap tuple storage
+        void *mem = mmap(NULL, tuple_storage_size * sizeof(tuple_t), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (mem == MAP_FAILED) {
+            perror("mmap2");
+        }
+        int *arr = (int*)mem;
+        arr[0] = 0;
+        tuple_storage = mem;
+        
+        precalc_tags();
+        
+        // threadable
+        int total_counts = 0;
+        for (int i = 0; i < num_partitions; i++) {
+            post_process_build(i, total_counts);
+            total_counts += counts[i];
+        }
+    }
+
+    void lookup(int32_t key, uint64_t hash) {
+        uint64_t slot = hash >> shift;
+        uint64_t entry = directory[slot];
+        if (!could_contain((uint16_t)entry, hash)) {
+            return;
+        }
+        produce_matches(key, slot, entry);
+    }
+
+    uint16_t compute_tag(uint64_t hash) {
+        uint16_t slot = ((uint32_t)hash >> (32 - 11));
+        return tags[slot];
+    }
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -773,6 +915,16 @@ void func(int rank, tuple_t* tup_list, int tup_list_size, GlobalAllocator& level
     module.close();
 }
 
+void worker(int rank, tuple_t* tup_list, int tup_list_size, Unchained_Hashtable &ht) {
+    consume_module module(ht.level1, ht.aggr, rank);
+
+    for (int i = 0; i < tup_list_size; i++) {
+        module.consume(tup_list[i]);
+    }
+
+    module.close();
+}
+
 // int main() {
 //     int num_thr = 3;
 
@@ -836,6 +988,79 @@ void func(int rank, tuple_t* tup_list, int tup_list_size, GlobalAllocator& level
 //     // aggr.close();
 // }
 
+// int main() {
+//     int num_thr = 6; // my cpu thread count
+//     int per_thread = 10;
+
+//     int num = 1;
+//     tuple_t ** l = (tuple_t**)malloc(num_thr*sizeof(tuple_t*));
+
+//     for (int i = 0; i < num_thr; i++) {
+//         l[i] = (tuple_t*)malloc(per_thread*sizeof(tuple_t));
+//         for (int j = 0; j < per_thread; j++) {
+//             if (num == 58) {
+//                 l[i][j] = gen_tup_2(10, num);
+//             }
+//             else {
+//                 l[i][j] = gen_tup_2(num, num);
+//             }
+//             num++;
+//         }
+//     }
+
+//     GlobalAllocator level1;
+//     aggregator aggr(num_thr);
+
+//     std::thread *t = (std::thread*)malloc(num_thr*sizeof(std::thread));
+//     for (int i = 0; i < num_thr; i++) {
+//         t[i] = std::thread(func, i, l[i], per_thread, std::ref(level1), std::ref(aggr));
+//     }
+
+//     for (int i = 0; i < num_thr; i++) {
+//         t[i].join();
+//     }
+
+//     // void *iter_ptr;
+//     // for (int i = 0; i < num_partitions; i++) {
+//     //     iter_ptr = aggr.give_partition_start(i);
+//     //     lvl3_iterator iter(iter_ptr, num_thr);
+//     //     std::cout << "partition " << i << ":" << std::endl;
+//     //     for (tuple_t tup : Range(iter)) {
+//     //         std::cout << "key = " << tup.key << " row = " << tup.row_id << std::endl;
+//     //     }
+//     // }
+
+//     // // print counts from aggregator
+//     int * counts = aggr.produce_results();
+//     // for (int i = 0; i < num_partitions; i++) {
+//     //     std::cout << "partintion " << i << " has " << counts[i] << " tuples" << std::endl;
+//     // }
+
+//     // testing post process funcs
+//     lvl3_iterator * iters = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
+//     for (int i = 0; i < num_partitions; i++) {
+//         iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_thr);
+//     }
+//     data_placeholder data(60, iters);
+//     // data.post_process_build(0, 0);
+
+//     int total_counts = 0;
+//     for (int i = 0; i < num_partitions; i++) {
+//         data.post_process_build(i, total_counts);
+//         total_counts += counts[i];
+//     }
+//     // by this point, the directory and tuple storage should be complete
+
+//     // // print all tuples from tuple storage
+//     // tuple_t * tup_stor = (tuple_t*)data.expose_tuple_storage();
+//     // std::cout << "tuple storage: " << std::endl;
+//     // for (int i = 0; i < 60; i++) {
+//     //     std::cout << "pos " << i << ": key = " << tup_stor[i].key << ", row = " << tup_stor[i].row_id << std::endl;
+//     // }
+
+//     data.lookup(10, hash32(10, 0));
+// }
+
 int main() {
     int num_thr = 6; // my cpu thread count
     int per_thread = 10;
@@ -856,55 +1081,20 @@ int main() {
         }
     }
 
-    GlobalAllocator level1;
-    aggregator aggr(num_thr);
-
+    Unchained_Hashtable ht(num_thr, 16, 16);
+    
+    
     std::thread *t = (std::thread*)malloc(num_thr*sizeof(std::thread));
     for (int i = 0; i < num_thr; i++) {
-        t[i] = std::thread(func, i, l[i], per_thread, std::ref(level1), std::ref(aggr));
+        t[i] = std::thread(worker, i, l[i], per_thread, std::ref(ht));
     }
-
+    
     for (int i = 0; i < num_thr; i++) {
         t[i].join();
     }
+    
+    ht.end_collection();
 
-    void *iter_ptr;
-    for (int i = 0; i < num_partitions; i++) {
-        iter_ptr = aggr.give_partition_start(i);
-        lvl3_iterator iter(iter_ptr, num_thr);
-        std::cout << "partition " << i << ":" << std::endl;
-        for (tuple_t tup : Range(iter)) {
-            std::cout << "key = " << tup.key << " row = " << tup.row_id << std::endl;
-        }
-    }
-
-    // // print counts from aggregator
-    int * counts = aggr.produce_results();
-    // for (int i = 0; i < num_partitions; i++) {
-    //     std::cout << "partintion " << i << " has " << counts[i] << " tuples" << std::endl;
-    // }
-
-    // testing post process funcs
-    lvl3_iterator * iters = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
-    for (int i = 0; i < num_partitions; i++) {
-        iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_thr);
-    }
-    data_placeholder data(60, iters);
-    // data.post_process_build(0, 0);
-
-    int total_counts = 0;
-    for (int i = 0; i < num_partitions; i++) {
-        data.post_process_build(i, total_counts);
-        total_counts += counts[i];
-    }
-    // by this point, the directory and tuple storage should be complete
-
-    // // print all tuples from tuple storage
-    // tuple_t * tup_stor = (tuple_t*)data.expose_tuple_storage();
-    // std::cout << "tuple storage: " << std::endl;
-    // for (int i = 0; i < 60; i++) {
-    //     std::cout << "pos " << i << ": key = " << tup_stor[i].key << ", row = " << tup_stor[i].row_id << std::endl;
-    // }
-
-    data.lookup(10, hash32(10, 0));
+    // data.lookup(10, hash32(10, 0));
+    ht.lookup(10, hash32(10, 0));
 }

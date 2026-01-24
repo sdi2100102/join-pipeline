@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "unchained.h"
 #include <random>
+#include <iostream>
 
 #define DEBUG 0
 
@@ -168,4 +169,65 @@ TEST_CASE("Random keys")
 	for (int i = 0; i < num_tuples; ++i) {
 		REQUIRE(contains_key(tmp[i].key, tmp[i].hash));
 	}
+}
+
+
+
+
+void thread_worker(int rank, tuple_t* tup_list, int tup_list_size, Unchained_Hashtable& ht) {
+	consume_module module(ht, rank);
+	
+	
+	for (int i = 0; i < tup_list_size; i++) {
+		module.consume(tup_list[i]);
+    }
+	
+    module.close();
+}
+
+tuple_t gen_tup(int32_t key, size_t row_id) {
+	tuple_t tup;
+    tup.key = key;
+    tup.row_id = row_id;
+    tup.hash = hash32(key, 0);
+    // std::cout << "key: " << key << ", hash: " << tup.hash << std::endl;
+    return tup;
+}
+
+// cheater test, does not include any assertions yet
+TEST_CASE("First class test") {
+	int num_thr = 6; // my cpu thread count
+    int per_thread = 10;
+
+    int num = 1;
+    tuple_t ** l = (tuple_t**)malloc(num_thr*sizeof(tuple_t*));
+
+    for (int i = 0; i < num_thr; i++) {
+        l[i] = (tuple_t*)malloc(per_thread*sizeof(tuple_t));
+        for (int j = 0; j < per_thread; j++) {
+            if (num == 58) {
+                l[i][j] = gen_tup(10, num);
+            }
+            else {
+                l[i][j] = gen_tup(num, num);
+            }
+            num++;
+        }
+    }
+
+	
+    Unchained_Hashtable ht(num_thr, 16, 16);
+	
+	std::thread *t = (std::thread*)malloc(num_thr*sizeof(std::thread));
+    for (int i = 0; i < num_thr; i++) {
+		t[i] = std::thread(thread_worker, i, l[i], per_thread, std::ref(ht));
+    }
+    
+    for (int i = 0; i < num_thr; i++) {
+		t[i].join();
+    }
+    
+    ht.end_collection();
+
+	ht.lookup(10, hash32(10, 0));
 }

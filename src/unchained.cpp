@@ -460,6 +460,14 @@ public:
         }
     }
 
+    void Unchained_Hashtable::worker_process(uint64_t partition, int *counts) {
+        int total_counts = 0;
+        for (int i = 0; i < partition; i++) {
+            total_counts += counts[i];
+        }
+        post_process_build(partition, total_counts);
+    }
+
     bool Unchained_Hashtable::could_contain(uint16_t entry, uint64_t hash) {
         uint16_t slot = ((uint32_t)hash) >> (32-11);
         uint16_t tag = tags[slot];
@@ -537,11 +545,20 @@ public:
         
         precalc_tags();
         
-        // threadable
-        int total_counts = 0;
+        // // threadable
+        // int total_counts = 0;
+        // for (int i = 0; i < num_consume_partitions; i++) {
+        //     post_process_build(i, total_counts);
+        //     total_counts += counts[i];
+        // }
+
+        std::vector<std::thread> thr(num_consume_partitions);
         for (int i = 0; i < num_consume_partitions; i++) {
-            post_process_build(i, total_counts);
-            total_counts += counts[i];
+            thr[i] = std::thread(&Unchained_Hashtable::worker_process, this, i, counts);
+        }
+
+        for (int i = 0; i < num_consume_partitions; i++) {
+            thr[i].join();
         }
 
         free(counts);

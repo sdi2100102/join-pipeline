@@ -104,6 +104,7 @@ private:
     uint16_t tags[1 << 11]; // Precalculated 4 bit Bloom filter tags
     void precalc_tags();
     void post_process_build(uint64_t, uint64_t);
+    void worker_process(uint64_t, int*);
     bool could_contain(uint16_t, uint64_t);
     void produce(tuple_t*,void (*func)(size_t));
     void produce_matches(int32_t, uint64_t, uint64_t,void (*func)(size_t));

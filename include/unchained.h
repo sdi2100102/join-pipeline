@@ -41,7 +41,7 @@ struct GlobalAllocator {
 
 class aggregator {
 private:
-    void * start;
+    // void * start;
     void * results_mem; // this will store all results arrays from consume modules
     void * counts_mem;
     void * lvl2_mem;
@@ -102,16 +102,18 @@ private:
     void precalc_tags();
     void post_process_build(uint64_t, uint64_t);
     bool could_contain(uint16_t, uint64_t);
-    void produce(tuple_t*);
-    void produce_matches(int32_t, uint64_t, uint64_t);
+    void produce(tuple_t*,void (*func)(size_t));
+    void produce_matches(int32_t, uint64_t, uint64_t,void (*func)(size_t));
 public:
     GlobalAllocator level1;
     aggregator aggr;
     Unchained_Hashtable(int num_thr, int partitions_consume, int partitions_dir);
     void end_collection();
     void lookup(int32_t key, uint64_t hash);
+    void lookup(int32_t key, void (*func)(size_t));
     uint16_t compute_tag(uint64_t);
     int get_num_partitions();
+    ~Unchained_Hashtable();
 };
 
 // Thread local allocators (lvl2 and lvl3)

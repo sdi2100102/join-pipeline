@@ -244,34 +244,34 @@ struct ChunkB { // fits exactly 2 tuples and one pointer to next (bare minimum t
 
     // dummy function just to delay the destructor
     void aggregator::close() {
+        munmap(results_mem, num_partitions * num_threads * sizeof(lvl3_info_node));
+        munmap(counts_mem, num_partitions * num_threads * sizeof(int));
+        
+        lvl3_info_node* lvl2_arrays = (lvl3_info_node*)lvl2_mem;
+        void *start;
+        void *end;
+        void *next;
+        void *start_next;
+        for (int i = 0; i < num_threads; i++) {
+            start = lvl2_arrays[i].start;
+            end = lvl2_arrays[i].current; 
+            if (start == nullptr) {
+                continue;
+            }
+            while ((char*)end - (sizeof(ChunkA) - 8) != start) {
+                next = (char*)start + (sizeof(ChunkA) - 8);
+                start_next = *(ChunkA**)next;
+                munmap(start, sizeof(ChunkA));
+                start = start_next;
+            }
+        }
 
+        munmap(lvl2_mem, num_threads * sizeof(lvl3_info_node));
     }
 
     // must ensure this is called after every component that uses the mmap'ed memory
     aggregator::~aggregator() {
-        // munmap(results_mem, num_partitions * num_threads * sizeof(lvl3_info_node));
-        // munmap(counts_mem, num_partitions * num_threads * sizeof(int));
         
-        // lvl3_info_node* lvl2_arrays = (lvl3_info_node*)lvl2_mem;
-        // void *start;
-        // void *end;
-        // void *next;
-        // void *start_next;
-        // for (int i = 0; i < num_threads; i++) {
-        //     start = lvl2_arrays[i].start;
-        //     end = lvl2_arrays[i].current; 
-        //     if (start == nullptr) {
-        //         continue;
-        //     }
-        //     while ((char*)end - (sizeof(ChunkA) - 8) != start) {
-        //         next = (char*)start + (sizeof(ChunkA) - 8);
-        //         start_next = *(ChunkA**)next;
-        //         munmap(start, sizeof(ChunkA));
-        //         start = start_next;
-        //     }
-        // }
-
-        // munmap(lvl2_mem, num_threads * sizeof(lvl3_info_node));
     }
 
 
@@ -465,11 +465,16 @@ public:
 
     // dummy produce to test
     // TODO: implement
-    void Unchained_Hashtable::produce(tuple_t *tup) {
-        std::cout << "produced tuple: key = " << tup->key << ", row = " << tup->row_id << std::endl;
+    void Unchained_Hashtable::produce(tuple_t *tup, void (*func)(size_t)) {
+        if (func == NULL) {
+            std::cout << "produced tuple: key = " << tup->key << ", row = " << tup->row_id << std::endl;
+        }
+        else {
+            func(tup->row_id);
+        }
     }
 
-    void Unchained_Hashtable::produce_matches(int32_t key, uint64_t slot, uint64_t entry) {
+    void Unchained_Hashtable::produce_matches(int32_t key, uint64_t slot, uint64_t entry, void (*func)(size_t)) {
         tuple_t *start;
         if (slot == 0) {
             start = (tuple_t*)tuple_storage;
@@ -481,7 +486,7 @@ public:
         
         for (tuple_t *cur = start; cur != end; ++cur) {
             if (cur->key == key) {
-                produce(cur);
+                produce(cur, func);
             }
         }
     }
@@ -535,6 +540,10 @@ public:
             total_counts += counts[i];
         }
 
+        free(counts);
+        free(iters);
+        free(partition_tuples);
+
         aggr.close();
     }
 
@@ -544,7 +553,17 @@ public:
         if (!could_contain((uint16_t)entry, hash)) {
             return;
         }
-        produce_matches(key, slot, entry);
+        produce_matches(key, slot, entry, NULL);
+    }
+
+    void Unchained_Hashtable::lookup(int32_t key, void (*func)(size_t)) {
+        uint64_t hash = hash32(key, 0);
+        uint64_t slot = hash >> shift;
+        uint64_t entry = directory[slot];
+        if (!could_contain((uint16_t)entry, hash)) {
+            return;
+        }
+        produce_matches(key, slot, entry, func);
     }
 
     uint16_t Unchained_Hashtable::compute_tag(uint64_t hash) {
@@ -554,6 +573,10 @@ public:
 
     int Unchained_Hashtable::get_num_partitions() {
         return num_partitions;
+    }
+
+    Unchained_Hashtable::~Unchained_Hashtable() {
+        munmap(tuple_storage, tuple_storage_size);
     }
 // };
 

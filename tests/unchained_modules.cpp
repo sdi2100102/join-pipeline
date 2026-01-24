@@ -809,6 +809,10 @@ public:
         uint16_t slot = ((uint32_t)hash >> (32 - 11));
         return tags[slot];
     }
+
+    int get_num_partitions() {
+        return num_partitions;
+    }
 };
 
 
@@ -916,7 +920,7 @@ void func(int rank, tuple_t* tup_list, int tup_list_size, GlobalAllocator& level
 }
 
 void worker(int rank, tuple_t* tup_list, int tup_list_size, Unchained_Hashtable &ht) {
-    consume_module module(ht.level1, ht.aggr, rank);
+    consume_module module(ht.level1, ht.aggr, rank, ht.get_num_partitions());
 
     for (int i = 0; i < tup_list_size; i++) {
         module.consume(tup_list[i]);

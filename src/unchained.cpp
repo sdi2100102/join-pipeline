@@ -534,9 +534,15 @@ public:
         }
         
         // mmap tuple storage
-        void *mem = mmap(NULL, tuple_storage_size * sizeof(tuple_t), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        size_t ts_bytes = tuple_storage_size * sizeof(tuple_t);
+        if (ts_bytes == 0) {
+            // Avoid EINVAL: allocate minimal storage
+            ts_bytes = sizeof(tuple_t);
+        }
+        void *mem = mmap(NULL, ts_bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (mem == MAP_FAILED) {
-            perror("mmap2");
+            perror("mmap tuple_storage");
+            throw std::runtime_error("Failed to allocate tuple storage");
         }
         int *arr = (int*)mem;
         arr[0] = 0;
@@ -597,7 +603,11 @@ public:
     }
 
     Unchained_Hashtable::~Unchained_Hashtable() {
-        munmap(tuple_storage, tuple_storage_size);
+        size_t ts_bytes = tuple_storage_size * sizeof(tuple_t);
+        if (ts_bytes == 0) ts_bytes = sizeof(tuple_t);
+        if (tuple_storage) {
+            munmap(tuple_storage, ts_bytes);
+        }
     }
 // };
 

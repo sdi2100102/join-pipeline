@@ -20,23 +20,6 @@ struct tuple_t {
     size_t row_id;
 };
 
-// struct UnchainedHashTable
-// {
-
-    // void consume(tuple_t tuple)
-    // {
-    // }
-
-    // void aggregate_tuples()
-    // {
-    // }
-
-    // void post_process_build(size_t partition_num, size_t prev_count)
-    // {
-    // }
-
-// };
-
 struct GlobalAllocator {
     template <typename ChunkType> void* allocate();
 };

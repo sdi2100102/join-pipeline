@@ -12,16 +12,11 @@
 #include <unordered_map> 
 #include <inner_column.h>
 
+#include "unchained.h"
+
 #include <tbb/concurrent_unordered_map.h> // TODO: remove
 
 #include <nmmintrin.h> // compile with -msse4.2 flag
-
-// paper defined crc32 based hash function
-inline uint64_t hash32(int32_t key, uint32_t seed) {
-	uint64_t k = 0x8648DBDB; // paper defined mixing constant
-	uint32_t crc = _mm_crc32_u32(seed, key);
-	return crc * ((k << 32) + 2);
-}
 
 static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
 	auto byte_idx = idx / 8;
@@ -208,11 +203,19 @@ struct BatchEmitter {
 	~BatchEmitter() { flush(); }
 };
 
-struct tuple_t {
-	int32_t key;
-	uint64_t hash;
-	size_t row_id;
-};
+// Thread-local state and visitor used during probing with Unchained_Hashtable
+static thread_local std::vector<BatchEmitter::RowId>* tls_matches = nullptr;
+static thread_local size_t tls_probe_row = 0;
+static thread_local bool tls_build_left = true;
+static void visit_match(size_t build_row_id) {
+	if (!tls_matches) return;
+	if (tls_build_left)
+		tls_matches->push_back({ build_row_id, tls_probe_row });
+	else
+		tls_matches->push_back({ tls_probe_row, build_row_id });
+}
+
+// tuple_t is provided by unchained.h
 
 struct IndexJoin {
 	bool build_left;
@@ -232,7 +235,7 @@ struct IndexJoin {
 		size_t build_col = build_left ? left_col : right_col;
 		size_t probe_col = build_left ? right_col : left_col;
 
-		/* Build phase */
+		/* Build phase using Unchained_Hashtable */
 		const IndexColumn& build_column = build_index.columns[build_col];
 		size_t num_build_pages = build_column.pages.size();
 
@@ -244,8 +247,16 @@ struct IndexJoin {
 			build_page_row_offsets[p + 1] = build_page_row_offsets[p] + page_num_rows;
 		}
 
-		// Thread-local hash tables
-		std::vector<std::unordered_map<int32_t, std::vector<size_t>>> thread_hash_tables(num_build_pages);
+		constexpr int build_threads = 8;
+		size_t estimated_build_rows = build_page_row_offsets[num_build_pages];
+		int dir_partitions = 16;
+		if (estimated_build_rows > 10000) dir_partitions = 4096;
+		else if (estimated_build_rows > 1000) dir_partitions = 1024;
+		else if (estimated_build_rows > 100) dir_partitions = 256;
+		Unchained_Hashtable ht(build_threads, 16, dir_partitions);
+		std::vector<std::unique_ptr<consume_module>> consumers;
+		consumers.reserve(build_threads);
+		for (int r = 0; r < build_threads; ++r) consumers.emplace_back(std::make_unique<consume_module>(ht, r));
 
 		auto build_task = [&](size_t begin, size_t end, size_t thread_rank) {
 			for (size_t page_idx = begin; page_idx < end; ++page_idx) {
@@ -263,29 +274,24 @@ struct IndexJoin {
 						if (is_varchar(ref))
 							throw std::runtime_error("Illegal join on VARCHAR column");
 						auto key = resolve_int32(ref);
-
-						thread_hash_tables[page_idx][key].push_back(row_base + i);
+						uint64_t h = hash32(key, 0);
+						tuple_t tup{ key, h, row_base + i };
+						consumers[thread_rank]->consume(tup);
 					}
 				}
 			}
 		};
 
-		FilterThreadPool build_pool(8);
+		FilterThreadPool build_pool(build_threads);
 		build_pool.run(build_task, num_build_pages);
 
-		// TODO: remove
-		// Merge thread-local hash tables into a single hash table
-		tbb::concurrent_unordered_map<int32_t, std::vector<size_t>> hash_table;
-		for (auto& local_table : thread_hash_tables) {
-			for (auto& [key, rows] : local_table) {
-				auto& target = hash_table[key];
-				target.insert(target.end(), rows.begin(), rows.end());
-			}
+		// Aggregate consumed tuples and finalize hashtable
+		for (int r = 0; r < build_threads; ++r) {
+			consumers[r]->close();
 		}
+		ht.end_collection();
 
-		// TODO: aggregate hash table
-
-		/* Probe phase */
+		/* Probe phase using hashtable lookup + visitor */
 		const IndexColumn& probe_column = probe_index.columns[probe_col];
 		size_t num_pages = probe_column.pages.size();
 
@@ -316,14 +322,11 @@ struct IndexJoin {
 						if (is_varchar(ref))
 							throw std::runtime_error("Illegal join on VARCHAR column");
 						auto value = resolve_int32(ref);
-						if (auto itr = hash_table.find(value); itr != hash_table.end()) {
-							for (size_t build_row_id : itr->second) {
-								if (build_left)
-									thread_matches[page_idx].push_back({ build_row_id, probe_row_base + i });
-								else
-									thread_matches[page_idx].push_back({ probe_row_base + i, build_row_id });
-							}
-						}
+						// Set thread-local visitor context and perform lookup
+						tls_matches = &thread_matches[page_idx];
+						tls_probe_row = probe_row_base + i;
+						tls_build_left = build_left;
+						ht.lookup(value, visit_match);
 					}
 				}
 			}

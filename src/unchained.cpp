@@ -89,26 +89,28 @@ struct lvl3_info_node {
 // **********
 
 // production chunks
+// LargeChunk
 struct LargeChunk {
-    static constexpr size_t SIZE = 1 << 20; // 1MB // will have to add 8 here :(
+    static constexpr size_t SIZE = (1 << 20) + 8; // 1MB // will have to add 8 here :(
     char data[SIZE];
 };
 
+// SmallChunk
 struct SmallChunk {
-    static constexpr size_t SIZE = 1 << 12; // 4KB //4088 (170 tuples + 1 pointer) // or 8KB (that can fit 341 tuples + 1 pointer)
+    static constexpr size_t SIZE = 1 << 13; // or 8KB (that can fit 341 tuples + 1 pointer)
     char data[SIZE];
 };
 
 // testing chunks (verry small to test proper iterations)
-struct ChunkA { // fits 4 small chunks (chunkB) and one pointer to next
-    static constexpr size_t SIZE = 232; //104;
-    char data[SIZE];
-};
+// struct LargeChunk { // fits 4 small chunks  and one pointer to next
+//     static constexpr size_t SIZE = 232; //104; 
+//     char data[SIZE];
+// };
 
-struct ChunkB { // fits exactly 2 tuples and one pointer to next (bare minimum to check same chunk, next chunk and next list iteration)
-    static constexpr size_t SIZE = 56; //32; 
-    char data[SIZE];
-};
+// struct SmallChunk { // fits exactly 2 tuples and one pointer to next (bare minimum to check same chunk, next chunk and next list iteration)
+//     static constexpr size_t SIZE = 56; //32; 
+//     char data[SIZE];
+// };
 
 
 
@@ -147,7 +149,7 @@ struct ChunkB { // fits exactly 2 tuples and one pointer to next (bare minimum t
 // > after curr, the thread specific list is over -> move to the next
 //   -> shift index again, this time by num_partitions * sizeof lvl3_info_node (if not at final thread)
 //   -> this shift will imediatelly give the next thread's level3 of same index.
-    aggregator::aggregator(int thr_count) : num_threads(thr_count) {
+    aggregator::aggregator(int thr_count, int num_parts) : num_threads(thr_count), num_partitions(num_parts) {
         // std::cout << "aggregator constructing" << std::endl;
 
         // allocating lvl3 result lists storage
@@ -258,10 +260,10 @@ struct ChunkB { // fits exactly 2 tuples and one pointer to next (bare minimum t
             if (start == nullptr) {
                 continue;
             }
-            while ((char*)end - (sizeof(ChunkA) - 8) != start) {
-                next = (char*)start + (sizeof(ChunkA) - 8);
-                start_next = *(ChunkA**)next;
-                munmap(start, sizeof(ChunkA));
+            while ((char*)end - (sizeof(LargeChunk) - 8) != start) {
+                next = (char*)start + (sizeof(LargeChunk) - 8);
+                start_next = *(LargeChunk**)next;
+                munmap(start, sizeof(LargeChunk));
                 start = start_next;
             }
         }
@@ -287,17 +289,18 @@ struct ChunkB { // fits exactly 2 tuples and one pointer to next (bare minimum t
 //private:
     void lvl3_iterator::move_to_next() {
 
+
         // if the level3 array has not ended
         ptr = (char*)ptr + sizeof(tuple_t); 
         if (ptr != end) {
             // if there is space in the current chunk
-            if (ptr != ((char*)curr_chunk_start + sizeof(ChunkB) - 8)) {
+            if (ptr != ((char*)curr_chunk_start + sizeof(SmallChunk) - 8)) {
                 return;
             }
 
             // else move to next chunk
-            ChunkB *next = reinterpret_cast<ChunkB*>((char*)curr_chunk_start + sizeof(ChunkB) - 8);
-            ptr = *(ChunkB**)next;
+            SmallChunk *next = reinterpret_cast<SmallChunk*>((char*)curr_chunk_start + sizeof(SmallChunk) - 8);
+            ptr = *(SmallChunk**)next;
             curr_chunk_start = ptr;
             return;
         }
@@ -354,7 +357,7 @@ struct ChunkB { // fits exactly 2 tuples and one pointer to next (bare minimum t
     }
 
 // public:
-    lvl3_iterator::lvl3_iterator(void * first_ptr, int thread_count=2) : info_node_storage_ptr(first_ptr), reset_save_ptr(first_ptr), num_threads(thread_count) {
+    lvl3_iterator::lvl3_iterator(void * first_ptr, int thread_count, int num_part) : info_node_storage_ptr(first_ptr), reset_save_ptr(first_ptr), num_threads(thread_count), num_partitions(num_part) {
         init_iter(first_ptr);
     }
 
@@ -435,11 +438,11 @@ public:
             directory[slot] += sizeof(tuple_t) << 16;
             directory[slot] |= compute_tag(tuple.hash);
         }
-
+        
         uint64_t cur = (uint64_t)((tuple_t *)tuple_storage + prev_count);
         uint64_t k = 64 - shift;
-        uint64_t start = (partition << k) / num_partitions;
-        uint64_t end = ((partition + 1) << k) / num_partitions;
+        uint64_t start = (partition << k) / num_consume_partitions;
+        uint64_t end = ((partition + 1) << k) / num_consume_partitions;
         for (uint64_t i = start; i < end; ++i) {
             uint64_t val = directory[i] >> 16;
             directory[i] = (cur << 16) | ((uint16_t)directory[i]);
@@ -494,32 +497,32 @@ public:
 // public
 
     // both num_consume_partitions and num_directory_partitions MUST be powers of 2
-    Unchained_Hashtable::Unchained_Hashtable(int num_thr, int partitions_consume, int partitions_dir) : num_threads(num_thr), num_consume_partitions(partitions_consume), num_dir_partitions(partitions_dir), aggr(num_thr) {
+    Unchained_Hashtable::Unchained_Hashtable(int num_thr, int partitions_consume, int partitions_dir) : num_threads(num_thr), num_consume_partitions(partitions_consume), num_dir_partitions(partitions_dir), aggr(num_thr, partitions_consume) {
         // shift = 60;
         shift = 64 - __builtin_ctzll(num_dir_partitions);
     }
 
     void Unchained_Hashtable::end_collection() {
         int * counts = aggr.produce_results();
-
-        lvl3_iterator * iters = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
-        for (int i = 0; i < num_partitions; i++) {
-            iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads);
+        //16
+        lvl3_iterator * iters = (lvl3_iterator*)malloc(num_consume_partitions*sizeof(lvl3_iterator));
+        for (int i = 0; i < num_consume_partitions; i++) {
+            iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads, num_partitions);
         }
-
+        
         tuple_storage_size = 0;
-        for (int i = 0; i < num_partitions; i++) {
+        for (int i = 0; i < num_consume_partitions; i++) {
             tuple_storage_size += counts[i];
         }
-
+        
         
         // directory(std::make_unique<uint64_t[]>(1 << (64 - shift)))
         directory = std::make_unique<uint64_t[]>(1 << (64 - shift));
         
-        partition_tuples = (lvl3_iterator*)malloc(16*sizeof(lvl3_iterator));
+        partition_tuples = (lvl3_iterator*)malloc(num_consume_partitions*sizeof(lvl3_iterator));
         // partition_tuples = std::make_unique<lvl3_iterator[]>(num_partitions);
-        for (int i = 0; i < num_partitions; i++) {
-            partition_tuples[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads);
+        for (int i = 0; i < num_consume_partitions; i++) {
+            partition_tuples[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads, num_partitions);
         }
         
         // mmap tuple storage
@@ -531,11 +534,12 @@ public:
         arr[0] = 0;
         tuple_storage = mem;
         
+        
         precalc_tags();
         
         // threadable
         int total_counts = 0;
-        for (int i = 0; i < num_partitions; i++) {
+        for (int i = 0; i < num_consume_partitions; i++) {
             post_process_build(i, total_counts);
             total_counts += counts[i];
         }
@@ -627,10 +631,10 @@ public:
         uint64_t pos = tuple.hash >> patrition_bits; // shift by 60 for num_partitions = 16: 4bits
 
         if (level3[pos].freeSpace() < sizeof(tuple_t)) {
-            if (level2.freeSpace() < sizeof(ChunkB)) {
-                level2.addSpace(level1.allocate<ChunkA>(), sizeof(ChunkA));
+            if (level2.freeSpace() < sizeof(SmallChunk)) {
+                level2.addSpace(level1.allocate<LargeChunk>(), sizeof(LargeChunk));
             }
-            level3[pos].addSpace(level2.allocate<ChunkB>(), sizeof(ChunkB));
+            level3[pos].addSpace(level2.allocate<SmallChunk>(), sizeof(SmallChunk));
         }
         *level3[pos].template allocate<tuple_t>() = tuple;
         counts[pos]++;

@@ -252,6 +252,10 @@ public:
 	static int get_counter() {
 		return count;
 	}
+
+	static void reset() {
+		count = 0;
+	}
 };
 
 int checker::count = 0;
@@ -305,4 +309,143 @@ TEST_CASE("class test with counter") {
 	ht.lookup(10, checker::visitor);
 	// std::cout << "count: " << checker::get_counter() << std::endl;
 	REQUIRE(checker::get_counter() == 2);
+}
+
+
+TEST_CASE("class test non existant keys") {
+	int num_thr = 6; // my cpu thread count
+    int per_thread = 10;
+
+    int num = 1;
+    tuple_t ** l = (tuple_t**)malloc(num_thr*sizeof(tuple_t*));
+
+    for (int i = 0; i < num_thr; i++) {
+        l[i] = (tuple_t*)malloc(per_thread*sizeof(tuple_t));
+        for (int j = 0; j < per_thread; j++) {
+            if (num == 58) {
+                l[i][j] = gen_tup(10, num);
+            }
+            else {
+                l[i][j] = gen_tup(num, num);
+            }
+            num++;
+        }
+    }
+
+	
+    Unchained_Hashtable ht(num_thr, 16, 16);
+	std::vector<std::thread> t(num_thr);
+    for (int i = 0; i < num_thr; i++) {
+		t[i] = std::thread(thread_worker_2, i, l[i], per_thread, std::ref(ht));
+    }
+    
+    for (int i = 0; i < num_thr; i++) {
+		t[i].join();
+    }
+    
+    ht.end_collection();
+
+	checker::reset();
+
+	// ht.lookup(10, hash32(10, 0));
+	ht.lookup(61, checker::visitor);
+	ht.lookup(65, checker::visitor);
+	ht.lookup(100, checker::visitor);
+
+	// std::cout << "count: " << checker::get_counter() << std::endl;
+	REQUIRE(checker::get_counter() == 0);
+}
+
+
+
+TEST_CASE("class test different consume and directory partitions") {
+	int num_thr = 6; // my cpu thread count
+    int per_thread = 10;
+
+    int num = 1;
+    tuple_t ** l = (tuple_t**)malloc(num_thr*sizeof(tuple_t*));
+
+    for (int i = 0; i < num_thr; i++) {
+        l[i] = (tuple_t*)malloc(per_thread*sizeof(tuple_t));
+        for (int j = 0; j < per_thread; j++) {
+            if (num == 58) {
+                l[i][j] = gen_tup(10, num);
+            }
+            else {
+                l[i][j] = gen_tup(num, num);
+            }
+            num++;
+        }
+    }
+
+	
+    Unchained_Hashtable ht(num_thr, 16, 32);
+	std::vector<std::thread> t(num_thr);
+    for (int i = 0; i < num_thr; i++) {
+		t[i] = std::thread(thread_worker, i, l[i], per_thread, std::ref(ht));
+    }
+    
+    for (int i = 0; i < num_thr; i++) {
+		t[i].join();
+    }
+    
+    ht.end_collection();
+
+	checker::reset();
+
+	// ht.lookup(10, hash32(10, 0));
+	ht.lookup(10, checker::visitor);
+	ht.lookup(5, checker::visitor);
+
+	// std::cout << "count: " << checker::get_counter() << std::endl;
+	REQUIRE(checker::get_counter() == 3);
+}
+
+
+
+TEST_CASE("class test larger insertion size") {
+	int num_thr = 6; // my cpu thread count
+    int per_thread = 100;
+
+    int num = 1;
+    tuple_t ** l = (tuple_t**)malloc(num_thr*sizeof(tuple_t*));
+
+    for (int i = 0; i < num_thr; i++) {
+        l[i] = (tuple_t*)malloc(per_thread*sizeof(tuple_t));
+        for (int j = 0; j < per_thread; j++) {
+            if (num == 58) {
+                l[i][j] = gen_tup(10, num);
+            }
+            else {
+                l[i][j] = gen_tup(num, num);
+            }
+            num++;
+        }
+    }
+
+	
+	
+    Unchained_Hashtable ht(num_thr, 16, 16);
+	std::vector<std::thread> t(num_thr);
+    for (int i = 0; i < num_thr; i++) {
+		t[i] = std::thread(thread_worker, i, l[i], per_thread, std::ref(ht));
+    }
+    
+    for (int i = 0; i < num_thr; i++) {
+		t[i].join();
+    }
+
+    
+	// std::cout << "here" << std::endl;
+    ht.end_collection();
+
+	checker::reset();
+
+	// ht.lookup(10, hash32(10, 0));
+	ht.lookup(10, checker::visitor); // 2 results
+	ht.lookup(5, checker::visitor);
+	ht.lookup(589, checker::visitor);
+
+	// std::cout << "count: " << checker::get_counter() << std::endl;
+	REQUIRE(checker::get_counter() == 4);
 }

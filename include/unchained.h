@@ -5,6 +5,8 @@
 #include <nmmintrin.h> // compile with -msse4.2 flag
 #include <cassert>
 
+#include <iostream>
+
 // paper defined crc32 based hash function
 inline uint64_t hash32(int32_t key, uint32_t seed) {
 	uint64_t k = 0x8648DBDB; // paper defined mixing constant
@@ -41,13 +43,13 @@ struct GlobalAllocator {
 
 class aggregator {
 private:
-    // void * start;
     void * results_mem; // this will store all results arrays from consume modules
     void * counts_mem;
     void * lvl2_mem;
     int num_threads;
+    int num_partitions;
 public:
-    aggregator(int thr_count);
+    aggregator(int thr_count, int num_parts);
     void * reserve_module_memory_position(int id);
     void collect_module_lvl2_info(int module_id, void *start, void *end);
     void collect_module_counts_info(int module_id, int count_id, int count);
@@ -66,6 +68,7 @@ private:
     void * reset_save_ptr;
     int info_node_thread_num;
     int num_threads;
+    int num_partitions;
 
     void * start;
     void * curr_chunk_start;
@@ -78,7 +81,7 @@ private:
     void advance_lvl3_thread_array();
     void init_iter(void*);
 public:
-    lvl3_iterator(void *, int);
+    lvl3_iterator(void *, int, int);
     void * get_ptr();
     bool operator!=(lvl3_iterator&);
     lvl3_iterator& operator++();
@@ -131,7 +134,8 @@ struct BumpAlloc {
             char * next_chunk = end;
             current = reinterpret_cast<char*>(mem);
             *(char**)next_chunk = (char*)current; // modify the prev chunk to point to the start of the new chunk
-            end = start + size - 8;
+            // std::cout << "storing next chunk: " << (char*)next_chunk << " on: " << (char*)end << std::endl;
+            end = current + size - 8;
         }
         else {
             start = reinterpret_cast<char*>(mem);

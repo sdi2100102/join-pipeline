@@ -216,6 +216,11 @@ static void visit_match(size_t build_row_id) {
 // tuple_t is provided by unchained.h
 
 struct IndexJoin {
+
+	static constexpr int build_threads = 16;
+	static constexpr int post_process_threads = 16;
+	static constexpr int probe_threads = 16;
+
 	bool build_left;
 	const ColumnarIndex& left;
 	const ColumnarIndex& right;
@@ -245,13 +250,12 @@ struct IndexJoin {
 			build_page_row_offsets[p + 1] = build_page_row_offsets[p] + page_num_rows;
 		}
 
-		constexpr int build_threads = 8;
 		size_t estimated_build_rows = build_page_row_offsets[num_build_pages];
 		int dir_partitions = 16;
 		if (estimated_build_rows > 10000) dir_partitions = 4096;
 		else if (estimated_build_rows > 1000) dir_partitions = 1024;
 		else if (estimated_build_rows > 100) dir_partitions = 256;
-		Unchained_Hashtable ht(build_threads, 16, dir_partitions);
+		Unchained_Hashtable ht(build_threads, post_process_threads, dir_partitions);
 		std::vector<std::unique_ptr<consume_module>> consumers;
 		consumers.reserve(build_threads);
 		for (int r = 0; r < build_threads; ++r) consumers.emplace_back(std::make_unique<consume_module>(ht, r));
@@ -330,7 +334,7 @@ struct IndexJoin {
 			}
 		};
 
-		FilterThreadPool probe_pool(8); 
+		FilterThreadPool probe_pool(probe_threads); 
 		probe_pool.run(task, num_pages);
 
 		/* Result aggregation using batch emitter */

@@ -597,8 +597,12 @@ public:
     }
 
     void consume_module::consume(tuple_t tuple) {
-        int patrition_bits = 64 - __builtin_ctzll(num_partitions); // change to log as written in paper // this is the shift (note, the shift could actually be different)
-        uint64_t pos = tuple.hash >> patrition_bits; // shift by 60 for num_partitions = 16: 4bits
+        // Guard the single-partition case: shifting by 64 is undefined and would
+        // yield out-of-bounds accesses when num_partitions == 1.
+        unsigned partition_bits = (num_partitions == 1)
+            ? 64u
+            : 64u - static_cast<unsigned>(__builtin_ctzll(num_partitions));
+        uint64_t pos = (partition_bits == 64u) ? 0u : (tuple.hash >> partition_bits);
 
         if (level3[pos].freeSpace() < sizeof(tuple_t)) {
             if (level2.freeSpace() < sizeof(SmallChunk)) {

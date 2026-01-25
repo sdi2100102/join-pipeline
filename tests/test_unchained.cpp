@@ -30,7 +30,7 @@ tuple_t gen_tup(int32_t key, size_t row_id) {
 TEST_CASE("First class test") {
 	// REQUIRE(1 == 1);
 	int num_thr = 1; // my cpu thread count
-    int per_thread = 2;
+    int per_thread = 1000;
 
     int num = 1;
     tuple_t ** l2 = (tuple_t**)malloc(num_thr*sizeof(tuple_t*));

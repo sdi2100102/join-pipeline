@@ -6,7 +6,7 @@
 #include <statement.h>
 
 std::vector<uint8_t> bitmap_not(std::vector<uint8_t> bitmap) {
-    auto task = [&bitmap](size_t begin, size_t end) {
+    auto task = [&bitmap](size_t begin, size_t end, size_t) {
         for (size_t i = begin; i < end; ++i) {
             bitmap[i] = ~bitmap[i];
         }
@@ -20,7 +20,7 @@ std::vector<uint8_t> bitmap_and(const std::vector<uint8_t>& lhs,
     std::vector<uint8_t> ret;
     assert(lhs.size() == rhs.size());
     ret.resize(lhs.size());
-    auto task = [&lhs, &rhs, &ret](size_t begin, size_t end) {
+    auto task = [&lhs, &rhs, &ret](size_t begin, size_t end, size_t) {
         for (size_t i = begin; i < end; ++i) {
             ret[i] = lhs[i] & rhs[i];
         }
@@ -34,7 +34,7 @@ std::vector<uint8_t> bitmap_or(const std::vector<uint8_t>& lhs,
     std::vector<uint8_t> ret;
     assert(lhs.size() == rhs.size());
     ret.resize(lhs.size());
-    auto task = [&lhs, &rhs, &ret](size_t begin, size_t end) {
+    auto task = [&lhs, &rhs, &ret](size_t begin, size_t end, size_t) {
         for (size_t i = begin; i < end; ++i) {
             ret[i] = lhs[i] | rhs[i];
         }

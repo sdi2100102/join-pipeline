@@ -92,6 +92,11 @@ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "ppc|powerpc|ppc64|ppc64le")
     add_compile_options(-march=native)
 endif()
 
+# Add SSE 4.2 flag for index_join.h (required for _mm_crc32_u32)
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "ppc|powerpc|ppc64|ppc64le")
+    add_compile_options(-msse4.2)
+endif()
+
 ########################################################
 # Targets
 ########################################################
@@ -117,6 +122,8 @@ add_executable(unit_tests_hash_cuckoo ${SIGMODPC_SRC} tests/unit_tests_hash.cpp 
 add_executable(build_database tests/build_database.cpp)
 add_executable(test_value tests/test_value.cpp)
 add_executable(test_columnar_index ${SIGMODPC_SRC} tests/test_columnar_index.cpp)
+add_executable(test_parallel_join ${SIGMODPC_SRC} tests/test_parallel_join.cpp)
+add_executable(test_unchained ${SIGMODPC_SRC} tests/test_unchained.cpp)
 
 # Add bench executable and a set of hash-variant bench targets (mirror run variants)
 add_executable(bench ${SIGMODPC_SRC} tests/bench.cpp)
@@ -226,7 +233,7 @@ target_include_directories(bench_stl PRIVATE include)
 set_target_properties(run_cuckoo run_hopscotch run_robin run_stl fast_robin fast_hopscotch fast_cuckoo fast_stl
                       unit_tests_stl unit_tests_robin unit_tests_hopscotch unit_tests_cuckoo
                       unit_tests_hash_stl unit_tests_hash_robin unit_tests_hash_hopscotch unit_tests_hash_cuckoo
-                      test_value test_columnar_index PROPERTIES
+                      test_value test_columnar_index test_parallel_join test_unchained PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
@@ -250,6 +257,8 @@ target_link_libraries(unit_tests_hopscotch PRIVATE re2 range-v3 fmt Catch2::Catc
 target_link_libraries(unit_tests_cuckoo PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 target_link_libraries(test_value PRIVATE Catch2::Catch2WithMain)
 target_link_libraries(test_columnar_index PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(test_parallel_join PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
+target_link_libraries(test_unchained PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
 
 # link/hash variants for unit_tests_hash
 target_link_libraries(unit_tests_hash_stl PRIVATE re2 range-v3 fmt Catch2::Catch2WithMain)
@@ -272,6 +281,8 @@ target_include_directories(unit_tests_hopscotch PRIVATE include)
 target_include_directories(unit_tests_cuckoo PRIVATE include)
 target_include_directories(test_value PRIVATE include)
 target_include_directories(test_columnar_index PRIVATE include)
+target_include_directories(test_parallel_join PRIVATE include)
+target_include_directories(test_unchained PRIVATE include)
 
 # include for hash tests
 target_include_directories(unit_tests_hash_stl PRIVATE include)

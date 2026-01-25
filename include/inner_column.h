@@ -17,7 +17,7 @@ struct FilterThreadPool {
     std::vector<uint8_t>                                  has_function;
     std::vector<uint8_t>                                  finished;
     std::vector<uint8_t>                                  destructed;
-    std::function<void(size_t, size_t)>                   function;
+    std::function<void(size_t, size_t, size_t)>           function;
     size_t                                                num_tasks;
 
     size_t begin_idx(size_t thread_id) {
@@ -41,7 +41,7 @@ struct FilterThreadPool {
             size_t begin = begin_idx(thread_id);
             size_t end   = begin_idx(thread_id + 1);
             if (begin < end) {
-                function(begin, end);
+                function(begin, end, thread_id);
             }
             finished[thread_id] = true;
             lk.unlock();
@@ -58,7 +58,9 @@ struct FilterThreadPool {
         finished.resize(num_threads);
         destructed.resize(num_threads, 0);
         for (unsigned i = 0; i < num_threads; ++i) {
-            threads.emplace_back([this, i] { run_loop(i); });
+            threads.emplace_back([this, i] { 
+                run_loop(i); 
+            });
         }
     }
 
@@ -82,7 +84,7 @@ struct FilterThreadPool {
         }
     }
 
-    void run(std::function<void(size_t, size_t)> function, size_t num_tasks) {
+    void run(std::function<void(size_t, size_t, size_t)> function, size_t num_tasks) {
         this->function  = std::move(function);
         this->num_tasks = num_tasks;
         for (size_t i = 0; i < threads.size(); ++i) {
@@ -171,7 +173,7 @@ struct InnerColumn: InnerColumnBase {
 
     std::vector<uint8_t> less(T rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end, size_t) {
             less(data.data() + byte_begin * 8,
                 bitmap.data() + byte_begin,
                 ret.data() + byte_begin,
@@ -184,7 +186,7 @@ struct InnerColumn: InnerColumnBase {
 
     std::vector<uint8_t> greater(T rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end, size_t) {
             greater(data.data() + byte_begin * 8,
                 bitmap.data() + byte_begin,
                 ret.data() + byte_begin,
@@ -197,7 +199,7 @@ struct InnerColumn: InnerColumnBase {
 
     std::vector<uint8_t> less_equal(T rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end, size_t) {
             less_equal(data.data() + byte_begin * 8,
                 bitmap.data() + byte_begin,
                 ret.data() + byte_begin,
@@ -210,7 +212,7 @@ struct InnerColumn: InnerColumnBase {
 
     std::vector<uint8_t> greater_equal(T rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end, size_t) {
             greater_equal(data.data() + byte_begin * 8,
                 bitmap.data() + byte_begin,
                 ret.data() + byte_begin,
@@ -223,7 +225,7 @@ struct InnerColumn: InnerColumnBase {
 
     std::vector<uint8_t> equal(T rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end, size_t) {
             equal(data.data() + byte_begin * 8,
                 bitmap.data() + byte_begin,
                 ret.data() + byte_begin,
@@ -236,7 +238,7 @@ struct InnerColumn: InnerColumnBase {
 
     std::vector<uint8_t> not_equal(T rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, rhs, &ret](size_t byte_begin, size_t byte_end, size_t) {
             not_equal(data.data() + byte_begin * 8,
                 bitmap.data() + byte_begin,
                 ret.data() + byte_begin,
@@ -387,7 +389,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> less(std::string_view rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;
@@ -409,7 +411,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> greater(std::string_view rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;
@@ -431,7 +433,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> less_equal(std::string_view rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;
@@ -453,7 +455,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> greater_equal(std::string_view rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;
@@ -475,7 +477,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> equal(std::string_view rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;
@@ -497,7 +499,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> not_equal(std::string_view rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;
@@ -519,7 +521,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> like(const std::string& rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;
@@ -542,7 +544,7 @@ struct InnerColumn<std::string>: InnerColumnBase {
 
     std::vector<uint8_t> not_like(const std::string& rhs) const {
         std::vector<uint8_t> ret(bitmap.size());
-        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end) {
+        auto                 task = [this, &ret, &rhs](size_t byte_begin, size_t byte_end, size_t) {
             for (size_t byte_idx = byte_begin; byte_idx < byte_end; ++byte_idx) {
                 for (size_t bit_idx = 0; bit_idx < 8; ++bit_idx) {
                     size_t i = byte_idx * 8 + bit_idx;

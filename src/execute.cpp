@@ -31,7 +31,7 @@ ExecuteResult execute_hash_join(const Plan&          plan,
         .right_col                           = join.right_attr,
         .output_attrs                        = output_attrs};
 
-    join_algorithm.run();
+    join_algorithm.run_parallel();
     return join_algorithm.results;
 }
 

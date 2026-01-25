@@ -86,7 +86,7 @@ ColumnarIndex ColumnarIndex::index_scan(const ColumnarTable& table, size_t table
 	index.num_rows = table.num_rows;
 
 	namespace views = ranges::views;
-	auto task = [&](size_t begin, size_t end) {
+	auto task = [&](size_t begin, size_t end, size_t) {
 		std::vector<value_t> ref_vector(table.num_rows, VALNAN);
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
 			size_t in_col_idx = std::get<0>(output_attrs[col_idx]);
@@ -173,7 +173,7 @@ ColumnarIndex ColumnarIndex::from_columnar(const ColumnarTable& table, size_t ta
 
 	namespace views = ranges::views;
 	std::vector<DataType> types(table.columns.size());
-	auto task = [&](size_t begin, size_t end) {
+	auto task = [&](size_t begin, size_t end, size_t) {
 		std::vector<value_t> ref_vector(table.num_rows, VALNAN);
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
 			size_t page_idx = 0;
@@ -381,7 +381,7 @@ ColumnarTable ColumnarIndex::to_columnar(const std::vector<ColumnarTable>& input
 		table.columns.emplace_back(index_column.type); // pre-allocate number of columns needed
 	table.num_rows = this->num_rows;
 	namespace views = ranges::views;
-	auto task = [&](size_t begin, size_t end) {
+	auto task = [&](size_t begin, size_t end, size_t) {
 		for (size_t col_idx = begin; col_idx < end; ++col_idx) {
 			auto& index_column = this->columns[col_idx];
 

@@ -9,6 +9,12 @@
 #include <cstring>
 #include <bit>
 #include <algorithm>
+#include <unordered_map> 
+#include <inner_column.h>
+
+#include "unchained.h"
+
+#include <nmmintrin.h> // compile with -msse4.2 flag
 
 static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {
 	auto byte_idx = idx / 8;
@@ -32,27 +38,6 @@ static void unset_bitmap(std::vector<uint8_t>& bitmap, uint16_t idx) {
 	auto byte_idx = idx / 8;
 	auto bit = idx % 8;
 	bitmap[byte_idx] &= ~(1u << bit);
-}
-
-static inline value_t column_value_at_impl(const IndexColumn& col, size_t row_idx) {
-	for (auto* page : col.pages | ranges::views::transform([](auto* p) { return p->data; })) {
-		auto page_rows = *reinterpret_cast<const uint16_t*>(page);
-		if (row_idx >= page_rows) { row_idx -= page_rows; continue; }
-
-		auto* data_begin = reinterpret_cast<const value_t*>(page + 4);
-		auto* bitmap     = reinterpret_cast<const uint8_t*>(page + PAGE_SIZE - (page_rows + 7) / 8);
-
-		size_t full_bytes = row_idx / 8;
-		uint8_t mask      = (1u << (row_idx % 8)) - 1u;
-
-		size_t data_idx = 0;
-		for (size_t b = 0; b < full_bytes; ++b) data_idx += __builtin_popcount(bitmap[b]);
-		data_idx += __builtin_popcount(static_cast<uint8_t>(bitmap[full_bytes] & mask));
-
-		bool is_null = (bitmap[full_bytes] & (1u << (row_idx % 8))) == 0;
-		return is_null ? VALNAN : data_begin[data_idx];
-	}
-	return VALNAN;
 }
 
 static void column_values_at_page(
@@ -84,7 +69,8 @@ static void column_values_at_page(
 		bool is_set = (bitmap[byte_idx] & (1u << bit_idx)) != 0;
 		if (!is_set) {
 			out_values[i] = VALNAN;
-		} else {
+		}
+		else {
 			uint8_t mask = static_cast<uint8_t>((1u << bit_idx) - 1u);
 			uint16_t rank_in_byte = __builtin_popcount(bitmap[byte_idx] & mask);
 			uint16_t data_idx = rank_table[byte_idx] + rank_in_byte;
@@ -94,21 +80,21 @@ static void column_values_at_page(
 }
 
 struct BatchEmitter {
-    ColumnarIndex* results{nullptr};
-    const Attributes* output_attrs{nullptr};
-    const ColumnarIndex* left{nullptr};
-    const ColumnarIndex* right{nullptr};
-    size_t page_capacity{0};
+	ColumnarIndex* results{ nullptr };
+	const Attributes* output_attrs{ nullptr };
+	const ColumnarIndex* left{ nullptr };
+	const ColumnarIndex* right{ nullptr };
+	size_t page_capacity{ 0 };
 
-    struct RowId { size_t left_row; size_t right_row; };
-    std::vector<RowId> buffer;
-    
-    // Persistent reusable buffers
-    std::vector<std::vector<size_t>> per_page_rows_cache;
-    std::vector<std::vector<size_t>> per_page_targets_cache;
-    std::vector<value_t> out_values_cache;
-    std::vector<value_t> page_vals_cache;
-    std::vector<uint16_t> rank_table_cache;
+	struct RowId { size_t left_row; size_t right_row; };
+	std::vector<RowId> buffer;
+
+	// Persistent reusable buffers
+	std::vector<std::vector<size_t>> per_page_rows_cache;
+	std::vector<std::vector<size_t>> per_page_targets_cache;
+	std::vector<value_t> out_values_cache;
+	std::vector<value_t> page_vals_cache;
+	std::vector<uint16_t> rank_table_cache;
 
 	BatchEmitter(ColumnarIndex& res, const Attributes& attrs)
 		: results(&res), output_attrs(&attrs) {
@@ -140,7 +126,7 @@ struct BatchEmitter {
 			auto [col_idx, type] = (*output_attrs)[attr_idx];
 			bool from_left = col_idx < left->columns.size();
 			const IndexColumn& src_col = from_left ? left->columns[col_idx]
-			                                       : right->columns[col_idx - left->columns.size()];
+				: right->columns[col_idx - left->columns.size()];
 
 			auto& result_col = results->columns[attr_idx];
 			IndexPage* page = result_col.new_page();
@@ -169,24 +155,24 @@ struct BatchEmitter {
 			}
 			for (auto& v : per_page_rows_cache) v.clear();
 			for (auto& v : per_page_targets_cache) v.clear();
-			
+
 			out_values_cache.resize(buffer.size());
 			std::fill(out_values_cache.begin(), out_values_cache.end(), VALNAN);
 			page_vals_cache.clear();
 
 			for (size_t i = 0; i < buffer.size(); ++i) {
 				size_t abs_row = from_left ? buffer[i].left_row : buffer[i].right_row;
-				
+
 				auto it = std::upper_bound(page_offsets.begin(), page_offsets.end(), abs_row);
 				if (it == page_offsets.begin()) continue;
-				
+
 				size_t page_idx = static_cast<size_t>(it - page_offsets.begin() - 1);
 				if (page_idx >= src_col.pages.size()) continue;
-				
+
 				size_t row_in_page = abs_row - page_offsets[page_idx];
 				uint16_t page_num_rows = *reinterpret_cast<const uint16_t*>(src_col.pages[page_idx]->data);
 				if (row_in_page >= page_num_rows) continue;
-				
+
 				per_page_rows_cache[page_idx].push_back(row_in_page);
 				per_page_targets_cache[page_idx].push_back(i);
 			}
@@ -215,7 +201,26 @@ struct BatchEmitter {
 	~BatchEmitter() { flush(); }
 };
 
+// Thread-local state and visitor used during probing with Unchained_Hashtable
+static thread_local std::vector<BatchEmitter::RowId>* tls_matches = nullptr;
+static thread_local size_t tls_probe_row = 0;
+static thread_local bool tls_build_left = true;
+static void visit_match(size_t build_row_id) {
+	if (!tls_matches) return;
+	if (tls_build_left)
+		tls_matches->push_back({ build_row_id, tls_probe_row });
+	else
+		tls_matches->push_back({ tls_probe_row, build_row_id });
+}
+
+// tuple_t is provided by unchained.h
+
 struct IndexJoin {
+
+	static constexpr int build_threads = 16;
+	static constexpr int post_process_threads = 16;
+	static constexpr int probe_threads = 16;
+
 	bool build_left;
 	const ColumnarIndex& left;
 	const ColumnarIndex& right;
@@ -223,22 +228,139 @@ struct IndexJoin {
 	size_t left_col, right_col;
 	const Attributes& output_attrs;
 
-	static inline value_t column_value_at(const IndexColumn& col, size_t row_idx) {
-		return column_value_at_impl(col, row_idx);
+	auto run_parallel() {
+		for (auto [col_idx, type] : output_attrs)
+			results.columns.emplace_back(type);
+		results.num_rows = 0;
+
+		const ColumnarIndex& build_index = build_left ? left : right;
+		const ColumnarIndex& probe_index = build_left ? right : left;
+		size_t build_col = build_left ? left_col : right_col;
+		size_t probe_col = build_left ? right_col : left_col;
+
+		/* Build phase using Unchained_Hashtable */
+		const IndexColumn& build_column = build_index.columns[build_col];
+		size_t num_build_pages = build_column.pages.size();
+
+		// Calculate cumulative row counts for each page
+		std::vector<size_t> build_page_row_offsets(num_build_pages + 1, 0);
+		for (size_t p = 0; p < num_build_pages; ++p) {
+			auto* page = build_column.pages[p]->data;
+			auto page_num_rows = *reinterpret_cast<uint16_t*>(page);
+			build_page_row_offsets[p + 1] = build_page_row_offsets[p] + page_num_rows;
+		}
+
+		size_t estimated_build_rows = build_page_row_offsets[num_build_pages];
+		int dir_partitions = 16;
+		if (estimated_build_rows > 10000) dir_partitions = 4096;
+		else if (estimated_build_rows > 1000) dir_partitions = 1024;
+		else if (estimated_build_rows > 100) dir_partitions = 256;
+		Unchained_Hashtable ht(build_threads, post_process_threads, dir_partitions);
+		std::vector<std::unique_ptr<consume_module>> consumers;
+		consumers.reserve(build_threads);
+		for (int r = 0; r < build_threads; ++r) consumers.emplace_back(std::make_unique<consume_module>(ht, r));
+
+		auto build_task = [&](size_t begin, size_t end, size_t thread_rank) {
+			for (size_t page_idx = begin; page_idx < end; ++page_idx) {
+				auto* page = build_column.pages[page_idx]->data;
+				auto page_num_rows = *reinterpret_cast<uint16_t*>(page);
+				auto* data_begin = reinterpret_cast<value_t*>(page + 4);
+				auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (page_num_rows + 7) / 8);
+				
+				size_t row_base = build_page_row_offsets[page_idx];
+				uint16_t data_idx = 0;
+				
+				for (uint16_t i = 0; i < page_num_rows; ++i) {
+					if (get_bitmap(bitmap, i)) {
+						auto ref = data_begin[data_idx++];
+						if (is_varchar(ref))
+							throw std::runtime_error("Illegal join on VARCHAR column");
+						auto key = resolve_int32(ref);
+						uint64_t h = hash32(key, 0);
+						tuple_t tup{ key, h, row_base + i };
+						consumers[thread_rank]->consume(tup);
+					}
+				}
+			}
+		};
+
+		FilterThreadPool build_pool(build_threads);
+		build_pool.run(build_task, num_build_pages);
+
+		// Aggregate consumed tuples and finalize hashtable
+		for (int r = 0; r < build_threads; ++r) {
+			consumers[r]->close();
+		}
+		ht.end_collection();
+
+		/* Probe phase using hashtable lookup + visitor */
+		const IndexColumn& probe_column = probe_index.columns[probe_col];
+		size_t num_pages = probe_column.pages.size();
+
+		// Calculate cumulative row counts for each page
+		std::vector<size_t> page_row_offsets(num_pages + 1, 0);
+		for (size_t p = 0; p < num_pages; ++p) {
+			auto* page = probe_column.pages[p]->data;
+			auto page_num_rows = *reinterpret_cast<uint16_t*>(page);
+			page_row_offsets[p + 1] = page_row_offsets[p] + page_num_rows;
+		}
+
+		// Thread-local matches
+		std::vector<std::vector<BatchEmitter::RowId>> thread_matches(num_pages);
+
+		auto task = [&](size_t begin, size_t end, size_t) {
+			for (size_t page_idx = begin; page_idx < end; ++page_idx) {
+				auto* page = probe_column.pages[page_idx]->data;
+				auto page_num_rows = *reinterpret_cast<uint16_t*>(page);
+				auto* data_begin = reinterpret_cast<value_t*>(page + 4);
+				auto* bitmap = reinterpret_cast<uint8_t*>(page + PAGE_SIZE - (page_num_rows + 7) / 8);
+				
+				size_t probe_row_base = page_row_offsets[page_idx];
+				uint16_t data_idx = 0;
+				
+				for (uint16_t i = 0; i < page_num_rows; ++i) {
+					if (get_bitmap(bitmap, i)) {
+						auto ref = data_begin[data_idx++];
+						if (is_varchar(ref))
+							throw std::runtime_error("Illegal join on VARCHAR column");
+						auto value = resolve_int32(ref);
+						// Set thread-local visitor context and perform lookup
+						tls_matches = &thread_matches[page_idx];
+						tls_probe_row = probe_row_base + i;
+						tls_build_left = build_left;
+						ht.lookup(value, visit_match);
+					}
+				}
+			}
+		};
+
+		FilterThreadPool probe_pool(probe_threads); 
+		probe_pool.run(task, num_pages);
+
+		/* Result aggregation using batch emitter */
+		BatchEmitter emitter(results, output_attrs);
+		emitter.set_sources(left, right);
+
+		for (const auto& page_matches : thread_matches) {
+			for (const auto& row_id : page_matches) {
+				emitter.push(row_id);
+			}
+		}
+		emitter.flush();
 	}
 
 	auto run() {
-        for (auto [col_idx, type] : output_attrs)
-            results.columns.emplace_back(type);
-        results.num_rows = 0;
+		for (auto [col_idx, type] : output_attrs)
+			results.columns.emplace_back(type);
+		results.num_rows = 0;
 
-        const ColumnarIndex& build_index = build_left ? left : right;
-        const ColumnarIndex& probe_index = build_left ? right : left;
-        size_t build_col = build_left ? left_col : right_col;
-        size_t probe_col = build_left ? right_col : left_col;
+		const ColumnarIndex& build_index = build_left ? left : right;
+		const ColumnarIndex& probe_index = build_left ? right : left;
+		size_t build_col = build_left ? left_col : right_col;
+		size_t probe_col = build_left ? right_col : left_col;
 
-        BatchEmitter emitter(results, output_attrs);
-        emitter.set_sources(left, right);
+		BatchEmitter emitter(results, output_attrs);
+		emitter.set_sources(left, right);
 
 		MyHash<int32_t, std::vector<size_t>> hash_table;
 		const IndexColumn& build_column = build_index.columns[build_col];
@@ -260,7 +382,8 @@ struct IndexJoin {
 						vec.reserve(8);
 						vec.push_back(row_idx);
 						hash_table.emplace(value, std::move(vec));
-					} else {
+					}
+					else {
 						itr.second->push_back(row_idx);
 					}
 				}
@@ -285,9 +408,9 @@ struct IndexJoin {
 						const auto& matched_rows = *pair.second;
 						for (auto build_row_idx : matched_rows) {
 							if (build_left)
-								emitter.push({build_row_idx, probe_row_idx});
+								emitter.push({ build_row_idx, probe_row_idx });
 							else
-								emitter.push({probe_row_idx, build_row_idx});
+								emitter.push({ probe_row_idx, build_row_idx });
 						}
 					}
 				}
@@ -295,6 +418,6 @@ struct IndexJoin {
 			}
 		}
 		emitter.flush();
-		
+
 	}
 };

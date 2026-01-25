@@ -1,0 +1,977 @@
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 250 probe rows: 28889
+IndexJoin build rows: 1 probe rows: 147
+IndexJoin build rows: 142 probe rows: 2528312
+Query 1a >>              Runtime: 70 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 10 probe rows: 716259
+IndexJoin build rows: 4 probe rows: 1337088
+IndexJoin build rows: 1 probe rows: 66
+Query 1b >>              Runtime: 47 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 17816
+IndexJoin build rows: 17811 probe rows: 250
+IndexJoin build rows: 23 probe rows: 391666
+Query 1c >>              Runtime: 26 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 10 probe rows: 1381453
+IndexJoin build rows: 6 probe rows: 1337088
+IndexJoin build rows: 1 probe rows: 78
+Query 1d >>              Runtime: 57 ms - Result correct: true
+IndexJoin build rows: 9775 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 148132
+IndexJoin build rows: 7834 probe rows: 2528312
+Query 2a >>              Runtime: 156 ms - Result correct: true
+IndexJoin build rows: 2340 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 56410
+IndexJoin build rows: 5228 probe rows: 2528312
+Query 2b >>              Runtime: 127 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 2
+IndexJoin build rows: 0 probe rows: 2528312
+Query 2c >>              Runtime: 126 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 2528312
+IndexJoin build rows: 41840 probe rows: 2609129
+IndexJoin build rows: 148552 probe rows: 84843
+Query 2d >>              Runtime: 173 ms - Result correct: true
+IndexJoin build rows: 30 probe rows: 4523930
+IndexJoin build rows: 12951 probe rows: 153897
+IndexJoin build rows: 1766 probe rows: 1012920
+Query 3a >>              Runtime: 76 ms - Result correct: true
+IndexJoin build rows: 30 probe rows: 4523930
+IndexJoin build rows: 12951 probe rows: 2287
+IndexJoin build rows: 21 probe rows: 391666
+Query 3b >>              Runtime: 67 ms - Result correct: true
+IndexJoin build rows: 30 probe rows: 4523930
+IndexJoin build rows: 12951 probe rows: 706674
+IndexJoin build rows: 12163 probe rows: 1749032
+Query 3c >>              Runtime: 88 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 517682
+IndexJoin build rows: 30 probe rows: 4523930
+IndexJoin build rows: 12951 probe rows: 352990
+IndexJoin build rows: 5820 probe rows: 1012920
+Query 4a >>              Runtime: 104 ms - Result correct: true
+IndexJoin build rows: 30 probe rows: 4523930
+IndexJoin build rows: 1 probe rows: 8322
+IndexJoin build rows: 305 probe rows: 12951
+IndexJoin build rows: 21 probe rows: 391666
+Query 4b >>              Runtime: 76 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 806365
+IndexJoin build rows: 30 probe rows: 4523930
+IndexJoin build rows: 12951 probe rows: 448969
+IndexJoin build rows: 8092 probe rows: 1749032
+Query 4c >>              Runtime: 102 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 24025
+IndexJoin build rows: 0 probe rows: 1012920
+IndexJoin build rows: 0 probe rows: 153897
+IndexJoin build rows: 113 probe rows: 0
+Query 5a >>              Runtime: 21 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1418
+IndexJoin build rows: 0 probe rows: 391666
+IndexJoin build rows: 0 probe rows: 552777
+IndexJoin build rows: 113 probe rows: 0
+Query 5b >>              Runtime: 18 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 295628
+IndexJoin build rows: 798 probe rows: 1749032
+IndexJoin build rows: 767 probe rows: 706674
+IndexJoin build rows: 113 probe rows: 669
+Query 5c >>              Runtime: 34 ms - Result correct: true
+IndexJoin build rows: 2 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 14 probe rows: 486
+IndexJoin build rows: 6 probe rows: 391666
+Query 6a >>              Runtime: 515 ms - Result correct: true
+IndexJoin build rows: 2 probe rows: 36244344
+IndexJoin build rows: 8 probe rows: 4523930
+IndexJoin build rows: 35548 probe rows: 486
+IndexJoin build rows: 112 probe rows: 438
+Query 6b >>              Runtime: 402 ms - Result correct: true
+IndexJoin build rows: 2 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 14 probe rows: 486
+IndexJoin build rows: 6 probe rows: 438
+Query 6c >>              Runtime: 392 ms - Result correct: true
+IndexJoin build rows: 2 probe rows: 36244344
+IndexJoin build rows: 8 probe rows: 4523930
+IndexJoin build rows: 35548 probe rows: 486
+IndexJoin build rows: 112 probe rows: 1381453
+Query 6d >>              Runtime: 415 ms - Result correct: true
+IndexJoin build rows: 2 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 14 probe rows: 486
+IndexJoin build rows: 6 probe rows: 1381453
+Query 6e >>              Runtime: 397 ms - Result correct: true
+IndexJoin build rows: 8 probe rows: 4523930
+IndexJoin build rows: 35548 probe rows: 1381453
+IndexJoin build rows: 14165 probe rows: 36244344
+IndexJoin build rows: 785477 probe rows: 4167491
+Query 6f >>              Runtime: 938 ms - Result correct: true
+IndexJoin build rows: 340186 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 64
+IndexJoin build rows: 64 probe rows: 543291
+IndexJoin build rows: 17 probe rows: 5255691
+IndexJoin build rows: 1 probe rows: 29997
+IndexJoin build rows: 5186 probe rows: 390
+IndexJoin build rows: 14 probe rows: 674692
+Query 7a >>              Runtime: 2791 ms - Result correct: true
+IndexJoin build rows: 91976 probe rows: 36244344
+IndexJoin build rows: 76065 probe rows: 912324
+IndexJoin build rows: 1 probe rows: 64
+IndexJoin build rows: 64 probe rows: 33044
+IndexJoin build rows: 1 probe rows: 29997
+IndexJoin build rows: 5186 probe rows: 22
+IndexJoin build rows: 8 probe rows: 674692
+Query 7b >>              Runtime: 763 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 84183
+IndexJoin build rows: 84183 probe rows: 507621
+IndexJoin build rows: 13063 probe rows: 36244344
+IndexJoin build rows: 4 probe rows: 29997
+IndexJoin build rows: 21505 probe rows: 917291
+IndexJoin build rows: 63648 probe rows: 1555597
+IndexJoin build rows: 40157 probe rows: 686095
+Query 7c >>              Runtime: 792 ms - Result correct: true
+IndexJoin build rows: 20911 probe rows: 901343
+IndexJoin build rows: 6752 probe rows: 48897
+IndexJoin build rows: 48328 probe rows: 93095
+IndexJoin build rows: 1 probe rows: 19600
+IndexJoin build rows: 7438 probe rows: 4031
+IndexJoin build rows: 62 probe rows: 2528312
+Query 8a >>              Runtime: 42 ms - Result correct: true
+IndexJoin build rows: 20911 probe rows: 901343
+IndexJoin build rows: 7 probe rows: 93095
+IndexJoin build rows: 226 probe rows: 4031
+IndexJoin build rows: 9 probe rows: 8569
+IndexJoin build rows: 6 probe rows: 6752
+IndexJoin build rows: 1 probe rows: 6
+Query 8b >>              Runtime: 18 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 36244344
+IndexJoin build rows: 84843 probe rows: 2609129
+IndexJoin build rows: 1153798 probe rows: 2528312
+IndexJoin build rows: 1153798 probe rows: 2728943
+IndexJoin build rows: 901343 probe rows: 4167491
+IndexJoin build rows: 901343 probe rows: 1970658
+Query 8c >>              Runtime: 2285 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 36244344
+IndexJoin build rows: 84843 probe rows: 2609129
+IndexJoin build rows: 1153798 probe rows: 2528312
+IndexJoin build rows: 1153798 probe rows: 276403
+IndexJoin build rows: 901343 probe rows: 4167491
+IndexJoin build rows: 901343 probe rows: 285538
+Query 8d >>              Runtime: 1077 ms - Result correct: true
+IndexJoin build rows: 6768 probe rows: 867477
+IndexJoin build rows: 1 probe rows: 728
+IndexJoin build rows: 727 probe rows: 590994
+IndexJoin build rows: 351 probe rows: 1107888
+IndexJoin build rows: 135 probe rows: 84843
+IndexJoin build rows: 125 probe rows: 3140339
+IndexJoin build rows: 115 probe rows: 901343
+Query 9a >>              Runtime: 69 ms - Result correct: true
+IndexJoin build rows: 5409 probe rows: 713828
+IndexJoin build rows: 1 probe rows: 453
+IndexJoin build rows: 453 probe rows: 198519
+IndexJoin build rows: 87 probe rows: 512825
+IndexJoin build rows: 31 probe rows: 84843
+IndexJoin build rows: 30 probe rows: 3140339
+IndexJoin build rows: 30 probe rows: 901343
+Query 9b >>              Runtime: 57 ms - Result correct: true
+IndexJoin build rows: 50011 probe rows: 867477
+IndexJoin build rows: 1 probe rows: 6554
+IndexJoin build rows: 3140339 probe rows: 6552
+IndexJoin build rows: 5686 probe rows: 2609129
+IndexJoin build rows: 84843 probe rows: 12383
+IndexJoin build rows: 4503 probe rows: 2528312
+IndexJoin build rows: 4503 probe rows: 901343
+Query 9c >>              Runtime: 139 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 867477
+IndexJoin build rows: 961555 probe rows: 276166
+IndexJoin build rows: 3140339 probe rows: 276005
+IndexJoin build rows: 255493 probe rows: 2609129
+IndexJoin build rows: 84843 probe rows: 426400
+IndexJoin build rows: 173567 probe rows: 2528312
+IndexJoin build rows: 173567 probe rows: 901343
+Query 9d >>              Runtime: 444 ms - Result correct: true
+IndexJoin build rows: 1361 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 32288
+IndexJoin build rows: 25874 probe rows: 8790
+IndexJoin build rows: 275 probe rows: 1012920
+IndexJoin build rows: 112 probe rows: 3140339
+IndexJoin build rows: 4 probe rows: 104
+Query 10a >>             Runtime: 68 ms - Result correct: true
+IndexJoin build rows: 1361 probe rows: 2609129
+IndexJoin build rows: 8790 probe rows: 391666
+IndexJoin build rows: 1259 probe rows: 1435439
+IndexJoin build rows: 1 probe rows: 2614
+IndexJoin build rows: 3140339 probe rows: 0
+IndexJoin build rows: 4 probe rows: 0
+Query 10b >>             Runtime: 114 ms - Result correct: true
+IndexJoin build rows: 3140339 probe rows: 1435439
+IndexJoin build rows: 84843 probe rows: 2609129
+IndexJoin build rows: 1153798 probe rows: 1749032
+IndexJoin build rows: 596250 probe rows: 15
+IndexJoin build rows: 4 probe rows: 10
+IndexJoin build rows: 12 probe rows: 10
+Query 10c >>             Runtime: 323 ms - Result correct: true
+IndexJoin build rows: 48302 probe rows: 1271989
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 10544 probe rows: 910581
+IndexJoin build rows: 5541 probe rows: 240875
+IndexJoin build rows: 1 probe rows: 1495
+IndexJoin build rows: 2 probe rows: 29997
+IndexJoin build rows: 2315 probe rows: 1292
+Query 11a >>             Runtime: 86 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 36 probe rows: 1271989
+IndexJoin build rows: 1 probe rows: 29997
+IndexJoin build rows: 1158 probe rows: 22
+IndexJoin build rows: 21 probe rows: 10544
+IndexJoin build rows: 21 probe rows: 48302
+IndexJoin build rows: 1 probe rows: 14
+Query 11b >>             Runtime: 66 ms - Result correct: true
+IndexJoin build rows: 89 probe rows: 1337140
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 47403 probe rows: 13893
+IndexJoin build rows: 4921 probe rows: 2287271
+IndexJoin build rows: 3 probe rows: 4279
+IndexJoin build rows: 29997 probe rows: 4137
+IndexJoin build rows: 18 probe rows: 6946
+Query 11c >>             Runtime: 89 ms - Result correct: true
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 47403 probe rows: 2287271
+IndexJoin build rows: 29997 probe rows: 36063
+IndexJoin build rows: 18 probe rows: 1460
+IndexJoin build rows: 1460 probe rows: 1337140
+IndexJoin build rows: 3 probe rows: 15510
+IndexJoin build rows: 14916 probe rows: 210031
+Query 11d >>             Runtime: 100 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 274644
+IndexJoin build rows: 1 probe rows: 52629
+IndexJoin build rows: 15849 probe rows: 272720
+IndexJoin build rows: 1943 probe rows: 445860
+IndexJoin build rows: 557 probe rows: 2609129
+IndexJoin build rows: 1934 probe rows: 84843
+IndexJoin build rows: 1 probe rows: 707
+Query 12a >>             Runtime: 61 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 14835720
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 2536 probe rows: 2609129
+IndexJoin build rows: 2 probe rows: 3968
+IndexJoin build rows: 3968 probe rows: 10
+IndexJoin build rows: 33 probe rows: 121863
+IndexJoin build rows: 33 probe rows: 84843
+Query 12b >>             Runtime: 231 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 327313
+IndexJoin build rows: 1 probe rows: 192839
+IndexJoin build rows: 121572 probe rows: 325255
+IndexJoin build rows: 22187 probe rows: 1042800
+IndexJoin build rows: 7964 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 45006
+IndexJoin build rows: 15537 probe rows: 84843
+Query 12c >>             Runtime: 84 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 14835720
+IndexJoin build rows: 9775 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 459925 probe rows: 148132
+IndexJoin build rows: 1 probe rows: 83899
+IndexJoin build rows: 31510 probe rows: 3036719
+IndexJoin build rows: 134189 probe rows: 2528312
+IndexJoin build rows: 1 probe rows: 134189
+Query 13a >>             Runtime: 753 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 14835720
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 2218 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 2659
+IndexJoin build rows: 1 probe rows: 769
+IndexJoin build rows: 357 probe rows: 459925
+IndexJoin build rows: 117 probe rows: 3036719
+IndexJoin build rows: 626 probe rows: 84843
+Query 13b >>             Runtime: 436 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 14835720
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 294 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 367
+IndexJoin build rows: 1 probe rows: 181
+IndexJoin build rows: 81 probe rows: 459925
+IndexJoin build rows: 32 probe rows: 3036719
+IndexJoin build rows: 162 probe rows: 84843
+Query 13c >>             Runtime: 440 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 14835720
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 459925 probe rows: 3036719
+IndexJoin build rows: 1118984 probe rows: 2528312
+IndexJoin build rows: 1 probe rows: 1118984
+IndexJoin build rows: 724731 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 8123586
+IndexJoin build rows: 1919495 probe rows: 84843
+Query 13d >>             Runtime: 2128 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1337634
+IndexJoin build rows: 1 probe rows: 706674
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 614251
+IndexJoin build rows: 23916 probe rows: 454230
+IndexJoin build rows: 20967 probe rows: 391666
+IndexJoin build rows: 1 probe rows: 985
+Query 14a >>             Runtime: 111 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 373409
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 455 probe rows: 706674
+IndexJoin build rows: 1 probe rows: 148
+IndexJoin build rows: 123 probe rows: 19528
+IndexJoin build rows: 8 probe rows: 259848
+IndexJoin build rows: 1 probe rows: 2
+Query 14b >>             Runtime: 72 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1337634
+IndexJoin build rows: 1 probe rows: 716210
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 614251
+IndexJoin build rows: 23916 probe rows: 454230
+IndexJoin build rows: 20967 probe rows: 1012920
+IndexJoin build rows: 2 probe rows: 5131
+Query 14c >>             Runtime: 117 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1771
+IndexJoin build rows: 1771 probe rows: 61664
+IndexJoin build rows: 699 probe rows: 84843
+IndexJoin build rows: 4 probe rows: 668
+IndexJoin build rows: 668 probe rows: 1381453
+IndexJoin build rows: 659 probe rows: 4523930
+IndexJoin build rows: 1398 probe rows: 134170
+IndexJoin build rows: 1398 probe rows: 361472
+Query 15a >>             Runtime: 63 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 61664
+IndexJoin build rows: 1 probe rows: 1771
+IndexJoin build rows: 1771 probe rows: 278
+IndexJoin build rows: 4 probe rows: 75
+IndexJoin build rows: 75 probe rows: 716259
+IndexJoin build rows: 74 probe rows: 4523930
+IndexJoin build rows: 151 probe rows: 134170
+IndexJoin build rows: 151 probe rows: 361472
+Query 15b >>             Runtime: 64 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1783
+IndexJoin build rows: 1783 probe rows: 1749032
+IndexJoin build rows: 1782 probe rows: 2609129
+IndexJoin build rows: 2884 probe rows: 84843
+IndexJoin build rows: 4 probe rows: 2647
+IndexJoin build rows: 2647 probe rows: 4523930
+IndexJoin build rows: 7964 probe rows: 134170
+IndexJoin build rows: 7964 probe rows: 361472
+Query 15c >>             Runtime: 88 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 10810
+IndexJoin build rows: 10679 probe rows: 361472
+IndexJoin build rows: 591 probe rows: 1749032
+IndexJoin build rows: 584 probe rows: 2609129
+IndexJoin build rows: 2099 probe rows: 84843
+IndexJoin build rows: 4 probe rows: 875
+IndexJoin build rows: 875 probe rows: 4523930
+IndexJoin build rows: 134170 probe rows: 11347
+Query 15d >>             Runtime: 89 ms - Result correct: true
+IndexJoin build rows: 68245 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 1166027
+IndexJoin build rows: 1173 probe rows: 4167491
+IndexJoin build rows: 1173 probe rows: 2609129
+IndexJoin build rows: 1089 probe rows: 84843
+IndexJoin build rows: 323 probe rows: 901343
+Query 16a >>             Runtime: 1081 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 2528312
+IndexJoin build rows: 41840 probe rows: 2609129
+IndexJoin build rows: 148552 probe rows: 84843
+IndexJoin build rows: 68316 probe rows: 36244344
+IndexJoin build rows: 2832555 probe rows: 901343
+IndexJoin build rows: 3710592 probe rows: 4167491
+Query 16b >>             Runtime: 4051 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 946906
+IndexJoin build rows: 6926 probe rows: 2609129
+IndexJoin build rows: 11406 probe rows: 84843
+IndexJoin build rows: 8538 probe rows: 36244344
+IndexJoin build rows: 221609 probe rows: 901343
+IndexJoin build rows: 319932 probe rows: 4167491
+Query 16c >>             Runtime: 694 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 692556
+IndexJoin build rows: 5385 probe rows: 2609129
+IndexJoin build rows: 8661 probe rows: 84843
+IndexJoin build rows: 6766 probe rows: 36244344
+IndexJoin build rows: 169273 probe rows: 901343
+IndexJoin build rows: 249455 probe rows: 4167491
+Query 16d >>             Runtime: 641 ms - Result correct: true
+IndexJoin build rows: 343399 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 2528312
+IndexJoin build rows: 41840 probe rows: 2609129
+IndexJoin build rows: 148552 probe rows: 84843
+IndexJoin build rows: 68316 probe rows: 3118033
+Query 17a >>             Runtime: 1398 ms - Result correct: true
+IndexJoin build rows: 36174 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 268710
+IndexJoin build rows: 6642 probe rows: 2609129
+IndexJoin build rows: 52306 probe rows: 234997
+IndexJoin build rows: 52306 probe rows: 2528312
+Query 17b >>             Runtime: 551 ms - Result correct: true
+IndexJoin build rows: 2664 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 12500
+IndexJoin build rows: 250 probe rows: 2609129
+IndexJoin build rows: 1918 probe rows: 234997
+IndexJoin build rows: 1918 probe rows: 2528312
+Query 17c >>             Runtime: 440 ms - Result correct: true
+IndexJoin build rows: 5216 probe rows: 36244344
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 48290
+IndexJoin build rows: 1972 probe rows: 2609129
+IndexJoin build rows: 11538 probe rows: 234997
+IndexJoin build rows: 11538 probe rows: 2528312
+Query 17d >>             Runtime: 472 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 2528312
+IndexJoin build rows: 41840 probe rows: 2609129
+IndexJoin build rows: 148552 probe rows: 84843
+IndexJoin build rows: 68316 probe rows: 36244344
+IndexJoin build rows: 2832555 probe rows: 4167491
+Query 17e >>             Runtime: 2561 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 41840 probe rows: 2528312
+IndexJoin build rows: 41840 probe rows: 36244344
+IndexJoin build rows: 1038393 probe rows: 536716
+IndexJoin build rows: 149494 probe rows: 2609129
+IndexJoin build rows: 1113120 probe rows: 234997
+Query 17f >>             Runtime: 1222 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 14835720
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 9062 probe rows: 2379271
+IndexJoin build rows: 6719 probe rows: 459925
+IndexJoin build rows: 3435 probe rows: 121863
+IndexJoin build rows: 410 probe rows: 2528312
+Query 18a >>             Runtime: 268 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 73047
+IndexJoin build rows: 1 probe rows: 52629
+IndexJoin build rows: 15849 probe rows: 72258
+IndexJoin build rows: 732 probe rows: 1244716
+IndexJoin build rows: 412 probe rows: 961555
+IndexJoin build rows: 16 probe rows: 784488
+Query 18b >>             Runtime: 36 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 188971
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 459925 probe rows: 186594
+IndexJoin build rows: 102516 probe rows: 1244716
+IndexJoin build rows: 54155 probe rows: 1739579
+IndexJoin build rows: 28073 probe rows: 2528312
+Query 18c >>             Runtime: 143 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 451104
+IndexJoin build rows: 6768 probe rows: 867477
+IndexJoin build rows: 1 probe rows: 728
+IndexJoin build rows: 727 probe rows: 451039
+IndexJoin build rows: 220 probe rows: 3140339
+IndexJoin build rows: 201 probe rows: 901343
+IndexJoin build rows: 205 probe rows: 590994
+IndexJoin build rows: 321 probe rows: 84843
+IndexJoin build rows: 311 probe rows: 574556
+Query 19a >>             Runtime: 70 ms - Result correct: true
+IndexJoin build rows: 5409 probe rows: 901343
+IndexJoin build rows: 1 probe rows: 69478
+IndexJoin build rows: 7 probe rows: 713828
+IndexJoin build rows: 1 probe rows: 71
+IndexJoin build rows: 17 probe rows: 69478
+IndexJoin build rows: 17 probe rows: 1296
+IndexJoin build rows: 5 probe rows: 3140339
+IndexJoin build rows: 5 probe rows: 198519
+IndexJoin build rows: 15 probe rows: 84843
+Query 19b >>             Runtime: 55 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 451104
+IndexJoin build rows: 50011 probe rows: 867477
+IndexJoin build rows: 1 probe rows: 6554
+IndexJoin build rows: 6552 probe rows: 451039
+IndexJoin build rows: 2521 probe rows: 1381453
+IndexJoin build rows: 2265 probe rows: 3140339
+IndexJoin build rows: 2129 probe rows: 2609129
+IndexJoin build rows: 8585 probe rows: 84843
+IndexJoin build rows: 2632 probe rows: 901343
+Query 19c >>             Runtime: 93 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 14835720
+IndexJoin build rows: 1 probe rows: 867477
+IndexJoin build rows: 276166 probe rows: 3036719
+IndexJoin build rows: 3140339 probe rows: 547117
+IndexJoin build rows: 498436 probe rows: 1381453
+IndexJoin build rows: 342144 probe rows: 961555
+IndexJoin build rows: 341836 probe rows: 2609129
+IndexJoin build rows: 84843 probe rows: 3229056
+IndexJoin build rows: 787043 probe rows: 901343
+Query 19d >>             Runtime: 1211 ms - Result correct: true
+IndexJoin build rows: 30 probe rows: 36244344
+IndexJoin build rows: 8 probe rows: 4523930
+IndexJoin build rows: 1 probe rows: 135086
+IndexJoin build rows: 2 probe rows: 85941
+IndexJoin build rows: 85941 probe rows: 35548
+IndexJoin build rows: 8765 probe rows: 556
+IndexJoin build rows: 33 probe rows: 4167491
+IndexJoin build rows: 33 probe rows: 2287271
+IndexJoin build rows: 1 probe rows: 33
+Query 20a >>             Runtime: 514 ms - Result correct: true
+IndexJoin build rows: 2 probe rows: 36244344
+IndexJoin build rows: 8 probe rows: 4523930
+IndexJoin build rows: 1 probe rows: 135086
+IndexJoin build rows: 2 probe rows: 85941
+IndexJoin build rows: 85941 probe rows: 35548
+IndexJoin build rows: 8765 probe rows: 486
+IndexJoin build rows: 40 probe rows: 30
+IndexJoin build rows: 17 probe rows: 1381453
+IndexJoin build rows: 1 probe rows: 17
+Query 20b >>             Runtime: 495 ms - Result correct: true
+IndexJoin build rows: 180152 probe rows: 36244344
+IndexJoin build rows: 10 probe rows: 4523930
+IndexJoin build rows: 1 probe rows: 135086
+IndexJoin build rows: 2 probe rows: 85941
+IndexJoin build rows: 85941 probe rows: 24091
+IndexJoin build rows: 6396 probe rows: 623586
+IndexJoin build rows: 20718 probe rows: 4167491
+IndexJoin build rows: 20718 probe rows: 1381453
+IndexJoin build rows: 1 probe rows: 5719
+Query 20c >>             Runtime: 765 ms - Result correct: true
+IndexJoin build rows: 48302 probe rows: 1271989
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 10544 probe rows: 153897
+IndexJoin build rows: 1520 probe rows: 240875
+IndexJoin build rows: 1 probe rows: 1043
+IndexJoin build rows: 2 probe rows: 29997
+IndexJoin build rows: 2315 probe rows: 952
+IndexJoin build rows: 1816 probe rows: 910581
+Query 21a >>             Runtime: 93 ms - Result correct: true
+IndexJoin build rows: 48302 probe rows: 1271989
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 10544 probe rows: 116559
+IndexJoin build rows: 904 probe rows: 240875
+IndexJoin build rows: 1 probe rows: 514
+IndexJoin build rows: 2 probe rows: 29997
+IndexJoin build rows: 2315 probe rows: 488
+IndexJoin build rows: 308 probe rows: 1042800
+Query 21b >>             Runtime: 87 ms - Result correct: true
+IndexJoin build rows: 48302 probe rows: 1271989
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 10544 probe rows: 240875
+IndexJoin build rows: 1 probe rows: 2802
+IndexJoin build rows: 2293 probe rows: 1900368
+IndexJoin build rows: 2 probe rows: 29997
+IndexJoin build rows: 2315 probe rows: 1803
+IndexJoin build rows: 402 probe rows: 936223
+Query 21c >>             Runtime: 106 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 669336
+IndexJoin build rows: 1 probe rows: 1172960
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 324117
+IndexJoin build rows: 24800 probe rows: 588764
+IndexJoin build rows: 16083 probe rows: 303271
+IndexJoin build rows: 44215 probe rows: 126230
+IndexJoin build rows: 4 probe rows: 40185
+IndexJoin build rows: 40185 probe rows: 662065
+IndexJoin build rows: 2 probe rows: 3027
+Query 22a >>             Runtime: 120 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 669336
+IndexJoin build rows: 1 probe rows: 1172960
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 324117
+IndexJoin build rows: 24800 probe rows: 588764
+IndexJoin build rows: 16083 probe rows: 303271
+IndexJoin build rows: 44215 probe rows: 126230
+IndexJoin build rows: 4 probe rows: 40185
+IndexJoin build rows: 40185 probe rows: 533369
+IndexJoin build rows: 2 probe rows: 32
+Query 22b >>             Runtime: 131 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1337634
+IndexJoin build rows: 1 probe rows: 716210
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 614251
+IndexJoin build rows: 23916 probe rows: 454230
+IndexJoin build rows: 20967 probe rows: 303271
+IndexJoin build rows: 70848 probe rows: 126230
+IndexJoin build rows: 4 probe rows: 65749
+IndexJoin build rows: 65749 probe rows: 1012920
+IndexJoin build rows: 2 probe rows: 23197
+Query 22c >>             Runtime: 147 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1337634
+IndexJoin build rows: 1 probe rows: 716210
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 614251
+IndexJoin build rows: 23916 probe rows: 454230
+IndexJoin build rows: 20967 probe rows: 1012920
+IndexJoin build rows: 5131 probe rows: 2609129
+IndexJoin build rows: 71768 probe rows: 126230
+IndexJoin build rows: 4 probe rows: 49908
+IndexJoin build rows: 2 probe rows: 49908
+Query 22d >>             Runtime: 186 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1783
+IndexJoin build rows: 1 probe rows: 135086
+IndexJoin build rows: 24592 probe rows: 1783
+IndexJoin build rows: 6 probe rows: 1381453
+IndexJoin build rows: 5 probe rows: 2609129
+IndexJoin build rows: 6 probe rows: 84843
+IndexJoin build rows: 4 probe rows: 6
+IndexJoin build rows: 1 probe rows: 6
+IndexJoin build rows: 6 probe rows: 4523930
+IndexJoin build rows: 618 probe rows: 134170
+Query 23a >>             Runtime: 86 ms - Result correct: true
+IndexJoin build rows: 4 probe rows: 4523930
+IndexJoin build rows: 1 probe rows: 1771
+IndexJoin build rows: 1771 probe rows: 1133
+IndexJoin build rows: 1 probe rows: 135086
+IndexJoin build rows: 24592 probe rows: 10
+IndexJoin build rows: 16 probe rows: 1381453
+IndexJoin build rows: 16 probe rows: 2609129
+IndexJoin build rows: 16 probe rows: 84843
+IndexJoin build rows: 4 probe rows: 16
+IndexJoin build rows: 1 probe rows: 16
+Query 23b >>             Runtime: 86 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1783
+IndexJoin build rows: 1 probe rows: 135086
+IndexJoin build rows: 24592 probe rows: 1783
+IndexJoin build rows: 6 probe rows: 1749032
+IndexJoin build rows: 6 probe rows: 2609129
+IndexJoin build rows: 7 probe rows: 84843
+IndexJoin build rows: 4 probe rows: 7
+IndexJoin build rows: 4 probe rows: 7
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 628 probe rows: 134170
+Query 23c >>             Runtime: 88 ms - Result correct: true
+IndexJoin build rows: 50011 probe rows: 901343
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 9696 probe rows: 391666
+IndexJoin build rows: 495 probe rows: 301247
+IndexJoin build rows: 1 probe rows: 738
+IndexJoin build rows: 738 probe rows: 2609129
+IndexJoin build rows: 13560 probe rows: 84843
+IndexJoin build rows: 3406 probe rows: 867477
+IndexJoin build rows: 13758 probe rows: 10525
+IndexJoin build rows: 277 probe rows: 3140339
+IndexJoin build rows: 1 probe rows: 275
+Query 24a >>             Runtime: 124 ms - Result correct: true
+IndexJoin build rows: 50011 probe rows: 901343
+IndexJoin build rows: 8 probe rows: 4523930
+IndexJoin build rows: 3 probe rows: 88
+IndexJoin build rows: 7 probe rows: 867477
+IndexJoin build rows: 117 probe rows: 10525
+IndexJoin build rows: 25 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 275
+IndexJoin build rows: 275 probe rows: 3140339
+IndexJoin build rows: 275 probe rows: 301247
+IndexJoin build rows: 1 probe rows: 775
+IndexJoin build rows: 1 probe rows: 45
+Query 24b >>             Runtime: 118 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 30801
+IndexJoin build rows: 5 probe rows: 4523930
+IndexJoin build rows: 62096 probe rows: 30413
+IndexJoin build rows: 12438 probe rows: 459925
+IndexJoin build rows: 11389 probe rows: 1244716
+IndexJoin build rows: 7112 probe rows: 1739579
+IndexJoin build rows: 4407 probe rows: 2528312
+Query 25a >>             Runtime: 140 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 30801
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 5 probe rows: 4523930
+IndexJoin build rows: 73 probe rows: 1244716
+IndexJoin build rows: 24 probe rows: 62096
+IndexJoin build rows: 6 probe rows: 459925
+IndexJoin build rows: 6 probe rows: 30413
+IndexJoin build rows: 6 probe rows: 1739579
+Query 25b >>             Runtime: 116 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 188971
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 76714 probe rows: 186594
+IndexJoin build rows: 68040 probe rows: 459925
+IndexJoin build rows: 63386 probe rows: 1244716
+IndexJoin build rows: 42900 probe rows: 1739579
+IndexJoin build rows: 26153 probe rows: 2528312
+Query 25c >>             Runtime: 180 ms - Result correct: true
+IndexJoin build rows: 180152 probe rows: 36244344
+IndexJoin build rows: 192839 probe rows: 623586
+IndexJoin build rows: 1 probe rows: 136379
+IndexJoin build rows: 135086 probe rows: 89096
+IndexJoin build rows: 2 probe rows: 43538
+IndexJoin build rows: 1 probe rows: 43538
+IndexJoin build rows: 25644 probe rows: 1381453
+IndexJoin build rows: 6694 probe rows: 4167491
+IndexJoin build rows: 6694 probe rows: 4523930
+IndexJoin build rows: 10 probe rows: 398523
+IndexJoin build rows: 1 probe rows: 1844
+Query 26a >>             Runtime: 952 ms - Result correct: true
+IndexJoin build rows: 180152 probe rows: 36244344
+IndexJoin build rows: 52629 probe rows: 623586
+IndexJoin build rows: 1 probe rows: 42034
+IndexJoin build rows: 15551 probe rows: 1012920
+IndexJoin build rows: 1 probe rows: 7161
+IndexJoin build rows: 1046 probe rows: 4523930
+IndexJoin build rows: 4 probe rows: 49217
+IndexJoin build rows: 191 probe rows: 4167491
+IndexJoin build rows: 135086 probe rows: 191
+IndexJoin build rows: 2 probe rows: 180
+IndexJoin build rows: 1 probe rows: 180
+Query 26b >>             Runtime: 838 ms - Result correct: true
+IndexJoin build rows: 180152 probe rows: 36244344
+IndexJoin build rows: 135086 probe rows: 623586
+IndexJoin build rows: 1 probe rows: 183541
+IndexJoin build rows: 2 probe rows: 118833
+IndexJoin build rows: 118833 probe rows: 4523930
+IndexJoin build rows: 10 probe rows: 4614301
+IndexJoin build rows: 20718 probe rows: 1381453
+IndexJoin build rows: 5719 probe rows: 4167491
+IndexJoin build rows: 1 probe rows: 5719
+IndexJoin build rows: 5406 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 16596
+Query 26c >>             Runtime: 1356 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 10544 probe rows: 1271989
+IndexJoin build rows: 1 probe rows: 14331
+IndexJoin build rows: 11915 probe rows: 910581
+IndexJoin build rows: 6646 probe rows: 48302
+IndexJoin build rows: 29997 probe rows: 1292
+IndexJoin build rows: 2 probe rows: 330
+IndexJoin build rows: 310 probe rows: 134239
+IndexJoin build rows: 135086 probe rows: 878
+IndexJoin build rows: 1 probe rows: 648
+IndexJoin build rows: 2 probe rows: 477
+Query 27a >>             Runtime: 77 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 135086 probe rows: 10544
+IndexJoin build rows: 29997 probe rows: 3266
+IndexJoin build rows: 119 probe rows: 46583
+IndexJoin build rows: 2 probe rows: 57
+IndexJoin build rows: 57 probe rows: 1271989
+IndexJoin build rows: 1 probe rows: 342
+IndexJoin build rows: 342 probe rows: 48302
+IndexJoin build rows: 152 probe rows: 134239
+IndexJoin build rows: 2 probe rows: 418
+IndexJoin build rows: 1 probe rows: 418
+Query 27b >>             Runtime: 90 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 10544 probe rows: 1271989
+IndexJoin build rows: 14331 probe rows: 48302
+IndexJoin build rows: 1 probe rows: 2802
+IndexJoin build rows: 2293 probe rows: 936223
+IndexJoin build rows: 135086 probe rows: 2227
+IndexJoin build rows: 1 probe rows: 1505
+IndexJoin build rows: 29997 probe rows: 1004
+IndexJoin build rows: 2 probe rows: 743
+IndexJoin build rows: 743 probe rows: 1900368
+IndexJoin build rows: 2 probe rows: 743
+Query 27c >>             Runtime: 100 ms - Result correct: true
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 1381453
+IndexJoin build rows: 14771 probe rows: 303271
+IndexJoin build rows: 58552 probe rows: 126230
+IndexJoin build rows: 4 probe rows: 54547
+IndexJoin build rows: 2 probe rows: 54547
+IndexJoin build rows: 49419 probe rows: 716210
+IndexJoin build rows: 1 probe rows: 52722
+IndexJoin build rows: 135086 probe rows: 45636
+IndexJoin build rows: 3 probe rows: 41789
+IndexJoin build rows: 1 probe rows: 23201
+IndexJoin build rows: 5113 probe rows: 1337634
+IndexJoin build rows: 1 probe rows: 15107
+Query 28a >>             Runtime: 142 ms - Result correct: true
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 134239
+IndexJoin build rows: 1 probe rows: 4531
+IndexJoin build rows: 135086 probe rows: 1960
+IndexJoin build rows: 3 probe rows: 976
+IndexJoin build rows: 1 probe rows: 591
+IndexJoin build rows: 176 probe rows: 1012920
+IndexJoin build rows: 2 probe rows: 26
+IndexJoin build rows: 20 probe rows: 303271
+IndexJoin build rows: 4 probe rows: 212
+IndexJoin build rows: 212 probe rows: 126230
+IndexJoin build rows: 210 probe rows: 308267
+IndexJoin build rows: 1 probe rows: 266
+Query 28b >>             Runtime: 85 ms - Result correct: true
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 37091 probe rows: 1012920
+IndexJoin build rows: 9739 probe rows: 303271
+IndexJoin build rows: 135086 probe rows: 28679
+IndexJoin build rows: 4 probe rows: 16952
+IndexJoin build rows: 16952 probe rows: 716210
+IndexJoin build rows: 1 probe rows: 20764
+IndexJoin build rows: 1 probe rows: 18441
+IndexJoin build rows: 2 probe rows: 16456
+IndexJoin build rows: 1 probe rows: 16075
+IndexJoin build rows: 8897 probe rows: 126230
+IndexJoin build rows: 8493 probe rows: 1337634
+IndexJoin build rows: 1 probe rows: 24803
+Query 28c >>             Runtime: 114 ms - Result correct: true
+IndexJoin build rows: 50011 probe rows: 2963664
+IndexJoin build rows: 1 probe rows: 46248
+IndexJoin build rows: 3 probe rows: 4523930
+IndexJoin build rows: 1 probe rows: 136
+IndexJoin build rows: 1 probe rows: 2609129
+IndexJoin build rows: 22 probe rows: 84843
+IndexJoin build rows: 5 probe rows: 451104
+IndexJoin build rows: 1 probe rows: 10
+IndexJoin build rows: 10 probe rows: 836701
+IndexJoin build rows: 380 probe rows: 10064
+IndexJoin build rows: 1 probe rows: 540
+IndexJoin build rows: 1 probe rows: 540
+IndexJoin build rows: 540 probe rows: 901343
+IndexJoin build rows: 135086 probe rows: 1620
+IndexJoin build rows: 1 probe rows: 1620
+IndexJoin build rows: 1 probe rows: 1620
+Query 29a >>             Runtime: 138 ms - Result correct: true
+IndexJoin build rows: 50011 probe rows: 2963664
+IndexJoin build rows: 1 probe rows: 46248
+IndexJoin build rows: 2 probe rows: 4523930
+IndexJoin build rows: 1 probe rows: 136
+IndexJoin build rows: 1 probe rows: 2609129
+IndexJoin build rows: 22 probe rows: 84843
+IndexJoin build rows: 5 probe rows: 387683
+IndexJoin build rows: 1 probe rows: 5
+IndexJoin build rows: 5 probe rows: 836701
+IndexJoin build rows: 190 probe rows: 2448
+IndexJoin build rows: 1 probe rows: 5
+IndexJoin build rows: 1 probe rows: 5
+IndexJoin build rows: 5 probe rows: 901343
+IndexJoin build rows: 135086 probe rows: 15
+IndexJoin build rows: 1 probe rows: 15
+IndexJoin build rows: 1 probe rows: 15
+Query 29b >>             Runtime: 137 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 2963664
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 414 probe rows: 2609129
+IndexJoin build rows: 3218 probe rows: 84843
+IndexJoin build rows: 981 probe rows: 867477
+IndexJoin build rows: 19979 probe rows: 620526
+IndexJoin build rows: 1 probe rows: 162870
+IndexJoin build rows: 48319 probe rows: 3140339
+IndexJoin build rows: 46682 probe rows: 901343
+IndexJoin build rows: 135086 probe rows: 143890
+IndexJoin build rows: 1 probe rows: 91597
+IndexJoin build rows: 38419 probe rows: 451104
+IndexJoin build rows: 1 probe rows: 80259
+IndexJoin build rows: 80259 probe rows: 1042800
+IndexJoin build rows: 76995 probe rows: 50011
+IndexJoin build rows: 1 probe rows: 16308
+Query 29c >>             Runtime: 243 ms - Result correct: true
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 76714 probe rows: 73047
+IndexJoin build rows: 1 probe rows: 35720
+IndexJoin build rows: 33928 probe rows: 1381453
+IndexJoin build rows: 135086 probe rows: 16404
+IndexJoin build rows: 2 probe rows: 4057
+IndexJoin build rows: 1 probe rows: 4057
+IndexJoin build rows: 1161 probe rows: 1244716
+IndexJoin build rows: 1021 probe rows: 1739579
+IndexJoin build rows: 757 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 2281
+Query 30a >>             Runtime: 117 ms - Result correct: true
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 76714 probe rows: 533
+IndexJoin build rows: 49 probe rows: 1244716
+IndexJoin build rows: 77 probe rows: 1739579
+IndexJoin build rows: 73 probe rows: 73047
+IndexJoin build rows: 1 probe rows: 108
+IndexJoin build rows: 135086 probe rows: 108
+IndexJoin build rows: 1 probe rows: 108
+IndexJoin build rows: 2 probe rows: 28
+IndexJoin build rows: 28 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 84
+Query 30b >>             Runtime: 92 ms - Result correct: true
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 76714 probe rows: 188971
+IndexJoin build rows: 1 probe rows: 72386
+IndexJoin build rows: 68040 probe rows: 2528312
+IndexJoin build rows: 135086 probe rows: 68040
+IndexJoin build rows: 1 probe rows: 37897
+IndexJoin build rows: 1 probe rows: 27679
+IndexJoin build rows: 14666 probe rows: 1244716
+IndexJoin build rows: 11866 probe rows: 1739579
+IndexJoin build rows: 8024 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 24392
+Query 30c >>             Runtime: 161 ms - Result correct: true
+IndexJoin build rows: 10 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 73047
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 76714 probe rows: 72258
+IndexJoin build rows: 33928 probe rows: 459925
+IndexJoin build rows: 31514 probe rows: 1814
+IndexJoin build rows: 1524 probe rows: 1244716
+IndexJoin build rows: 1556 probe rows: 1739579
+IndexJoin build rows: 1273 probe rows: 2528312
+Query 31a >>             Runtime: 174 ms - Result correct: true
+IndexJoin build rows: 533 probe rows: 1244716
+IndexJoin build rows: 1 probe rows: 73047
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 10 probe rows: 7963
+IndexJoin build rows: 135 probe rows: 76714
+IndexJoin build rows: 315 probe rows: 459925
+IndexJoin build rows: 315 probe rows: 72258
+IndexJoin build rows: 260 probe rows: 637
+IndexJoin build rows: 84 probe rows: 1739579
+Query 31b >>             Runtime: 113 ms - Result correct: true
+IndexJoin build rows: 10 probe rows: 2609129
+IndexJoin build rows: 1 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 188971
+IndexJoin build rows: 7 probe rows: 4523930
+IndexJoin build rows: 76714 probe rows: 186594
+IndexJoin build rows: 68040 probe rows: 459925
+IndexJoin build rows: 63386 probe rows: 1814
+IndexJoin build rows: 2840 probe rows: 1244716
+IndexJoin build rows: 2825 probe rows: 4167491
+IndexJoin build rows: 2825 probe rows: 2528312
+Query 31c >>             Runtime: 199 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 29997 probe rows: 1
+IndexJoin build rows: 18 probe rows: 0
+IndexJoin build rows: 0 probe rows: 2528312
+IndexJoin build rows: 0 probe rows: 2528312
+Query 32a >>             Runtime: 79 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 4523930
+IndexJoin build rows: 29997 probe rows: 41840
+IndexJoin build rows: 18 probe rows: 4388
+IndexJoin build rows: 4388 probe rows: 2528312
+IndexJoin build rows: 4388 probe rows: 2528312
+Query 32b >>             Runtime: 86 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 2528312
+IndexJoin build rows: 90852 probe rows: 1380035
+IndexJoin build rows: 1 probe rows: 113058
+IndexJoin build rows: 29997 probe rows: 37686
+IndexJoin build rows: 11395 probe rows: 445860
+IndexJoin build rows: 2424 probe rows: 674828
+IndexJoin build rows: 2 probe rows: 2581
+IndexJoin build rows: 1 probe rows: 138
+IndexJoin build rows: 1 probe rows: 5
+IndexJoin build rows: 5 probe rows: 2609129
+IndexJoin build rows: 10 probe rows: 234997
+IndexJoin build rows: 10 probe rows: 2609129
+IndexJoin build rows: 28 probe rows: 84843
+Query 33a >>             Runtime: 139 ms - Result correct: true
+IndexJoin build rows: 1 probe rows: 674828
+IndexJoin build rows: 29997 probe rows: 25591
+IndexJoin build rows: 2340 probe rows: 2609129
+IndexJoin build rows: 56410 probe rows: 1085
+IndexJoin build rows: 285 probe rows: 2609129
+IndexJoin build rows: 1108 probe rows: 1380035
+IndexJoin build rows: 119565 probe rows: 3324
+IndexJoin build rows: 1 probe rows: 57
+IndexJoin build rows: 57 probe rows: 2528312
+IndexJoin build rows: 1 probe rows: 57
+IndexJoin build rows: 2 probe rows: 57
+IndexJoin build rows: 12 probe rows: 234997
+IndexJoin build rows: 1 probe rows: 12
+Query 33b >>             Runtime: 113 ms - Result correct: true
+IndexJoin build rows: 2 probe rows: 1042800
+IndexJoin build rows: 738720 probe rows: 687267
+IndexJoin build rows: 1 probe rows: 114893
+IndexJoin build rows: 29997 probe rows: 6494
+IndexJoin build rows: 870 probe rows: 1380035
+IndexJoin build rows: 2283 probe rows: 2528312
+IndexJoin build rows: 2 probe rows: 2283
+IndexJoin build rows: 2283 probe rows: 2609129
+IndexJoin build rows: 10536 probe rows: 126230
+IndexJoin build rows: 1 probe rows: 8157
+IndexJoin build rows: 2 probe rows: 2719
+IndexJoin build rows: 46 probe rows: 2609129
+IndexJoin build rows: 114 probe rows: 234997
+Query 33c >>             Runtime: 178 ms - Result correct: true

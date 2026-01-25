@@ -1,5 +1,15 @@
 # Benchmark report on two different workstations
 
+## Benchmarks on join pipeline (part 3: Parallel joins)
+
+| Binary | Trials | Median (ms) | Improvement |
+|---|---:|---:|---:|
+| fast | 5 | 42357 | 75.9% |
+
+| Binary | Trials | Median (ms) | Improvement |
+|---|---:|---:|---:|
+| fast | 5 | 72420 | 71.4% |
+
 ## Benchmarks on join pipeline (part 2: Column store joins)
 
 | Binary | Trials | Median (ms) | Improvement |

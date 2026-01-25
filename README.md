@@ -26,8 +26,6 @@
 - Unchained Hash Table batch result emmission
 - Benchmarks
 - Parameter evaluation
-## Notes
-Part 3 is on branch: [parallel-joins](https://github.com/uoa-k23a/k23a-2025-d1-pipeline-panic/tree/parallel-joins)
 
 ## Instructions
 Binary files located in `./build/bin`

@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "unchained.h"
 #include <random>
+#include <thread>
 #include <iostream>
 
 #define DEBUG 0

@@ -1,7 +1,7 @@
+#pragma once
+
 #include <vector>
-
-#include <tbb/concurrent_unordered_map.h> // TODO: remove
-
+#include <memory>
 #include <nmmintrin.h> // compile with -msse4.2 flag
 #include <cassert>
 

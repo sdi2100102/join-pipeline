@@ -14,8 +14,6 @@
 
 #include "unchained.h"
 
-#include <tbb/concurrent_unordered_map.h> // TODO: remove
-
 #include <nmmintrin.h> // compile with -msse4.2 flag
 
 static bool get_bitmap(const uint8_t* bitmap, uint16_t idx) {

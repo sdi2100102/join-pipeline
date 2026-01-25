@@ -1,7 +1,6 @@
 #include <hardware.h>
 #include <plan.h>
 #include <table.h>
-#include <tbb/concurrent_unordered_map.h> // TODO: remove
 #include "index_join.h"
 
 namespace Contest {

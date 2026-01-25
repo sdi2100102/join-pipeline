@@ -1,4 +1,3 @@
-// #include <iostream>
 
 #include "unchained.h"
 
@@ -15,11 +14,6 @@
 #include <thread> // used for std::thread
 
 
-// TODO: remove!
-// for now i am going to assume num_partitions = 16
-constexpr size_t num_partitions = 16;
-
-
 // This is only used as a cast for memory positions
 struct lvl3_info_node {
     void * start;
@@ -32,38 +26,8 @@ struct lvl3_info_node {
 // *                     *
 // ***********************
 
-// // Thread local allocators (lvl2 and lvl3)
-// struct BumpAlloc {
-//     char *start = nullptr; // a one time modified pointer to store the beggining of the memory chain
-//     char *current = nullptr;
-//     char *end = nullptr;
-
-//     size_t freeSpace() const {
-//         return static_cast<size_t>(end - current);
-//     }
-
-//     void addSpace(void *mem, size_t size) {
-//         if (start != nullptr) {
-//             char * next_chunk = end;
-//             current = reinterpret_cast<char*>(mem);
-//             *(char**)next_chunk = (char*)current; // modify the prev chunk to point to the start of the new chunk
-//             end = start + size - 8;
-//         }
-//         else {
-//             start = reinterpret_cast<char*>(mem);
-//             current = start;
-//             end = start + size - 8;
-//         }
-//     }
-
-//     template<typename T>
-//     T* allocate() {
-//         assert(freeSpace() >= sizeof(T));
-//         T* ptr = reinterpret_cast<T*>(current);
-//         current += sizeof(T);
-//         return ptr;
-//     }
-// };
+// Thread local allocators (lvl2 and lvl3)
+// found in .h file
 
 // level 1
 
@@ -151,7 +115,6 @@ struct SmallChunk {
 //   -> shift index again, this time by num_partitions * sizeof lvl3_info_node (if not at final thread)
 //   -> this shift will imediatelly give the next thread's level3 of same index.
     aggregator::aggregator(int thr_count, int num_parts) : num_threads(thr_count), num_partitions(num_parts) {
-        // std::cout << "aggregator constructing" << std::endl;
 
         // allocating lvl3 result lists storage
         size_t SIZE = num_partitions * num_threads * sizeof(lvl3_info_node);
@@ -219,18 +182,15 @@ struct SmallChunk {
         }
         for (int i = 0; i < num_threads; i++) {
             for (int j = 0; j < num_partitions; j++) {
-                counts[j] += counts_arr[i*num_partitions + j]; // check!
+                counts[j] += counts_arr[i*num_partitions + j];
             }
         }
 
         return counts;
     }
 
-    // for testing
+    // pass to iterator 
     void * aggregator::give_partition_start(int partition_id) {
-        // lvl3_info_node * 
-        // results_mem + (partition_id * sizeof(lvl3_info_node))
-        // return nullptr;
         return ((char*)results_mem) + (partition_id * sizeof(lvl3_info_node));
     }
 
@@ -245,7 +205,7 @@ struct SmallChunk {
         }
     }
 
-    // dummy function just to delay the destructor
+    // used instead of destructor to make sure memory is dealocated 
     void aggregator::close() {
         munmap(results_mem, num_partitions * num_threads * sizeof(lvl3_info_node));
         munmap(counts_mem, num_partitions * num_threads * sizeof(int));
@@ -272,7 +232,6 @@ struct SmallChunk {
         munmap(lvl2_mem, num_threads * sizeof(lvl3_info_node));
     }
 
-    // must ensure this is called after every component that uses the mmap'ed memory
     aggregator::~aggregator() {
         
     }
@@ -475,8 +434,7 @@ public:
         return !(tag & ~entry);
     }
 
-    // dummy produce to test
-    // TODO: implement
+    // if func == NULL: debbug print function, else call func
     void Unchained_Hashtable::produce(tuple_t *tup, void (*func)(size_t)) {
         if (func == NULL) {
             std::cout << "produced tuple: key = " << tup->key << ", row = " << tup->row_id << std::endl;
@@ -492,7 +450,7 @@ public:
             start = (tuple_t*)tuple_storage;
         }
         else {
-            start = (tuple_t *)(directory[slot-1] >> 16); // maybe an if for slot = 0?
+            start = (tuple_t *)(directory[slot-1] >> 16);
         }
         tuple_t *end = (tuple_t*)(entry >> 16);
         
@@ -507,7 +465,6 @@ public:
 
     // both num_consume_partitions and num_directory_partitions MUST be powers of 2
     Unchained_Hashtable::Unchained_Hashtable(int num_thr, int partitions_consume, int partitions_dir) : num_threads(num_thr), num_consume_partitions(partitions_consume), num_dir_partitions(partitions_dir), aggr(num_thr, partitions_consume) {
-        // shift = 60;
         shift = 64 - __builtin_ctzll(num_dir_partitions);
     }
 
@@ -516,7 +473,7 @@ public:
         //16
         lvl3_iterator * iters = (lvl3_iterator*)malloc(num_consume_partitions*sizeof(lvl3_iterator));
         for (int i = 0; i < num_consume_partitions; i++) {
-            iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads, num_partitions);
+            iters[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads, num_consume_partitions);
         }
         
         tuple_storage_size = 0;
@@ -525,13 +482,12 @@ public:
         }
         
         
-        // directory(std::make_unique<uint64_t[]>(1 << (64 - shift)))
         directory = std::make_unique<uint64_t[]>(1 << (64 - shift));
         
         partition_tuples = (lvl3_iterator*)malloc(num_consume_partitions*sizeof(lvl3_iterator));
-        // partition_tuples = std::make_unique<lvl3_iterator[]>(num_partitions);
+
         for (int i = 0; i < num_consume_partitions; i++) {
-            partition_tuples[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads, num_partitions);
+            partition_tuples[i] = lvl3_iterator(aggr.give_partition_start(i), num_threads, num_consume_partitions);
         }
         
         // mmap tuple storage
@@ -552,13 +508,7 @@ public:
         
         precalc_tags();
         
-        // // threadable
-        // int total_counts = 0;
-        // for (int i = 0; i < num_consume_partitions; i++) {
-        //     post_process_build(i, total_counts);
-        //     total_counts += counts[i];
-        // }
-
+        // thread based post process
         std::vector<std::thread> thr(num_consume_partitions);
         for (int i = 0; i < num_consume_partitions; i++) {
             thr[i] = std::thread(&Unchained_Hashtable::worker_process, this, i, counts);
@@ -600,7 +550,7 @@ public:
     }
 
     int Unchained_Hashtable::get_num_partitions() {
-        return num_partitions;
+        return num_consume_partitions;
     }
 
     Unchained_Hashtable::~Unchained_Hashtable() {
@@ -638,14 +588,6 @@ public:
 // The above structure is stored using the BumpAlloc objects (start, current, end pointers) and the next ptr in each chunk.
 // To access them later, we will need for each lvl3 it's start and current pointer.
 
-
-    // consume_module(GlobalAllocator lvl1, aggregator& aggr, int thr_rank, int num = 16) : level1(lvl1), aggr(aggr), num_partitions(num), level3(std::make_unique<BumpAlloc[]>(num)), counts(std::make_unique<size_t[]>(num)), module_id(thr_rank) {
-    //     // std::cout << "constructing" << std::endl;
-    //     for (int i = 0; i < num_partitions; i++) {
-    //         counts[i] = 0;
-    //     }
-    //     memory_position = aggr.reserve_module_memory_position(module_id);
-    // }
 
     consume_module::consume_module(Unchained_Hashtable &ht, int thr_rank) : level1(ht.level1), aggr(ht.aggr), num_partitions(ht.get_num_partitions()), level3(std::make_unique<BumpAlloc[]>(ht.get_num_partitions())), counts(std::make_unique<size_t[]>(ht.get_num_partitions())), module_id(thr_rank) {
         for (int i = 0; i < num_partitions; i++) {
@@ -685,5 +627,5 @@ public:
     }
 
     consume_module::~consume_module() {
-        // std::cout << "destructing" << std::endl;
+
     }

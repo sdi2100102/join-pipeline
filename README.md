@@ -1,31 +1,5 @@
-## Μέλη Ομάδας
-### Γεώργιος Πράππας (ΑΜ 1115202100163)
-#### Part 1
-- Robin Hood Hashing
-- Cuckoo Hashing
-- Unit tests
-#### Part 2
-- Late Materialization (Git branch: late-materialization)
-#### Part 3
-- Unchained Hash Table Class implementation
-- Unchained Hash Table post process conversion to thread based
-- Unchained Hash Table Unit tests
-### Ευθύμιος Μιλτσακάκης-Βασιλείου (ΑΜ 1115202100102)
-#### Part 1
-- Hopscotch Hashing
-- Unit tests on imdb data set
-- Benchmarks
-- Cmake configuration
-- Github actions
-#### Part 2
-- value_t
-- Column Store Joins (Git branch: columnar-index)
-#### Part 3
-- Unchained Hash Table batch tuple consumption
-- Unchained Hash Table batch probing
-- Unchained Hash Table batch result emmission
-- Benchmarks
-- Parameter evaluation
+# C++ Hash Join Pipeline
 
-## Instructions
-Binary files located in `./build/bin`
+This project implements a high-performance C++ analytical query engine based on SIGMOD 2025 that focuses on multi-join workloads over the IMDB dataset. It builds and executes join pipelines from SQL and plan inputs, uses a column-oriented execution model, and emphasizes fast hash-join performance through multiple hash table strategies and parallel processing.
+
+The codebase extends the SIGMOD competition's base implementation by implementing and evaluating Robin Hood, Hopscotch, Cuckoo, STL-based, and custom Unchained hash tables, along with optimizations such as column-store joins and late materialization. It also provides benchmarking scripts, workload metrics, and comprehensive unit and integration tests to validate both correctness and runtime improvements across query sets.
